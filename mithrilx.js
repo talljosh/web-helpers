@@ -30,7 +30,12 @@ const existingComponents = {}
  * base (optional): a component to extend. When extending another component,
  *      the given selector must be a class name (e.g., '.bold'), and the
  *      resulting Mithril virtual dom node will be given both the base
- *      component's class and the extension component's class.
+ *      component's class and the extension component's class. The view
+ *      function of the extension component will be called first, and its
+ *      result will be used to build the parameters to pass to m(Base, ...).
+ *      This means that the base component's view function must be able to
+ *      accept a 'class' key in vnode.attrs. The `addClass()` function
+ *      can be helpful for this purpose.
  *
  * selector: a string indicating the component's selector, e.g., 'span.message'.
  *      This is passed on to Mithril's m() function, and is also used to add
@@ -139,3 +144,12 @@ function buildViewFunction(viewFunction, selector, extensionClass, removeIfEmpty
         return m(selector, m_attrs, m_children)
     }
 }
+
+
+export function addClass(vnode, additionalClass) {
+    if (vnode.attrs?.class !== undefined && additionalClass !== undefined) {
+        return `${vnode.attrs.class} ${additionalClass}`
+    }
+    return additionalClass || vnode.attrs.class
+}
+
