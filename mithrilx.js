@@ -113,7 +113,7 @@ function buildViewFunction(viewFunction, selector, extensionClass, removeIfEmpty
             m_children = vnode.children
         } else {
             const returnValue = viewFunction.call(vnode.state, vnode)
-            if (Array.isArray(returnValue) || returnValue === null) {
+            if (Array.isArray(returnValue) || returnValue === null || returnValue === undefined) {
                 m_attrs = {}
                 m_children = returnValue
             } else if (typeof returnValue == 'string' || (returnValue?.tag && returnValue?.attrs && returnValue?.children)) {
