@@ -146,10 +146,11 @@ function buildViewFunction(viewFunction, selector, extensionClass, removeIfEmpty
 }
 
 
-export function addClass(vnode, additionalClass) {
-    if (vnode.attrs?.class !== undefined && additionalClass !== undefined) {
-        return `${vnode.attrs.class} ${additionalClass}`
+export function addClass(vnode, ...additionalClasses) {
+    additionalClasses.unshift(vnode.attrs.class)
+    additionalClasses = additionalClasses.filter(value => value !== undefined)
+    if (additionalClasses.length === 0) {
+        return vnode.attrs.class
     }
-    return additionalClass || vnode.attrs.class
+    return additionalClasses.join(' ')
 }
-
