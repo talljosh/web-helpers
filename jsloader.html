@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-    Generic webapp index page
+    Generic webapp page
     Copyright Joshua D. Bartlett
 
     This program is free software: you can redistribute it and/or modify
@@ -18,9 +18,9 @@
 
 
     This HTML file aims to do no more than display a loading screen, load
-    ./main.js as an ES6 module, and display a nice error message if that is
+    ./(path).main.js as an ES6 module, and display a nice error message if that is
     not possible. Everything else, such as loading other files and setting
-    up page content, is left to main.js.
+    up page content, is left to the JS file.
 -->
 <html lang="en">
 <head>
@@ -77,9 +77,11 @@
 
             window._inlineModuleScriptRan = true
             try {
-                // Load main.js
-                console.log('Importing main.js...')
-                const main_module = await import("./main.js")
+                // Load (path).main.js
+                console.log('Importing JS file...')
+                const pathBits = document.location.pathname.split('/')
+                const baseName = pathBits[pathBits.length - 1] || 'index'
+                const main_module = await import(`./${baseName}.main.js`)
                 console.log('Running main()...')
                 await main_module.main()
 
