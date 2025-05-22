@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->
+
+<svg
+   width="800px"
+   height="800px"
+   viewBox="0 0 24 24"
+   fill="none"
+   version="1.1"
+   id="svg15"
+   sodipodi:docname="menu.svg"
+   inkscape:version="1.2.2 (b0a8486541, 2022-12-01)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview17"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:pageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     showgrid="false"
+     inkscape:zoom="0.89875"
+     inkscape:cx="341.02921"
+     inkscape:cy="399.44367"
+     inkscape:window-width="1920"
+     inkscape:window-height="1131"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg15"
+     inkscape:showpageshadow="2"
+     inkscape:deskcolor="#d1d1d1" />
+  <g
+     clip-path="url(#clip0_429_11122)"
+     id="g8"
+     transform="matrix(1.3513514,0,0,1.3513514,-4.2229736,-4.2229736)">
+    <rect
+       x="6.4550004"
+       y="12"
+       width="11.099999"
+       height="0.0099899992"
+       stroke="#292929"
+       stroke-width="3.75"
+       stroke-linejoin="round"
+       id="rect2" />
+    <rect
+       x="6.4550004"
+       y="5"
+       width="11.099999"
+       height="0.0099899992"
+       stroke="#292929"
+       stroke-width="3.75"
+       stroke-linejoin="round"
+       id="rect4" />
+    <rect
+       x="6.4550004"
+       y="19"
+       width="11.099999"
+       height="0.0099899992"
+       stroke="#292929"
+       stroke-width="3.75"
+       stroke-linejoin="round"
+       id="rect6" />
+  </g>
+  <defs
+     id="defs13">
+    <clipPath
+       id="clip0_429_11122">
+      <rect
+         width="24"
+         height="24"
+         fill="white"
+         transform="translate(0 0.000915527)"
+         id="rect10" />
+    </clipPath>
+  </defs>
+</svg>

@@ -17,7 +17,8 @@
  */
 
 import { component } from "./mithrilx.js"
-import {font, colours} from "./style.js"
+import {font, colours, paths} from "./style.js"
+import {addCssRule} from "./css.js";
 
 
 export function combineClasses(...args) {
@@ -32,6 +33,7 @@ export const HeaderBar = component('.header-bar', {
             padding: 0 .5rem;
             display: flex;
             flex-direction: row;
+            min-height: 3rem;
         `,
         ' span.site-title': `
             flex-basis: 5em;
@@ -45,13 +47,22 @@ export const HeaderBar = component('.header-bar', {
         ' a.site-title:active': `color: ${colours.titleHover || colours.linkHover}`,
         ' a.site-title:hover': `color: ${colours.titleHover || colours.linkHover}`,
     },
-    mobileCss: `
-        box-shadow: 0 .2rem .2rem #aaa;
-        z-index: 1;
-    `,
+    mobileCss: {
+        '': `
+            box-shadow: 0 .2rem .2rem #aaa;
+            z-index: 1;
+        `,
+        ' span.site-title': `
+            font-size: 1.25rem;
+        `,
+    },
     view(vnode) {
-        const {title} = vnode.attrs
+        const {title, menuToggleCallback} = vnode.attrs
         return [
+            menuToggleCallback ? m(MobileOnly, m(BorderlessButton, {
+                img: paths.menuButton,
+                onclick: () => {menuToggleCallback(true)},
+            })) : null,
             m('span.site-title', [
                 m('a.site-title', {href: '/'}, title || 'Untitled site'),
             ]),
@@ -60,16 +71,113 @@ export const HeaderBar = component('.header-bar', {
 })
 
 
-export const NavigationTabs = component('.nav-tabs', {
+export const App = component('.app', {
+    css: {
+        '': `
+            font-family: ${font.default};
+        `,
+        ' .main-container': `
+            position: absolute;
+            isolation: isolate;
+            width: 100%;
+            min-height: 100%;
+            background-color: ${colours.margin};
+            display: flex;
+            flex-direction: column;
+        `,
+    },
+    oninit() {
+        this.sidebarOpen = false
+    },
+    view(vnode) {
+        const {title, tabs, maxMobileTabs = 4} = vnode.attrs
+        const tabsOnSideForMobile = tabs.length > maxMobileTabs
+        return [
+            m('.main-container', [
+                m(HeaderBar, {
+                    title: title,
+                    menuToggleCallback: tabsOnSideForMobile ? (v) => {this.sidebarOpen = v} : null,
+                }),
+                m(DesktopNavTabs, {tabs: tabs}),
+                !tabsOnSideForMobile ? m(NavTabsWithBottomBarOnMobile, {tabs: tabs}) : null,
+                m(MainContent, vnode.children),
+            ]),
+            tabsOnSideForMobile ? m(MobileOnly, [
+                this.sidebarOpen ? m(Barrier, {
+                    onclick() {
+                        vnode.state.sidebarOpen = false
+                    }
+                }) : null,
+                m(NavTabSidebar, {
+                    open: this.sidebarOpen,
+                    tabs: tabs,
+                    closeSidebar: () => {this.sidebarOpen = false},
+                }),
+            ]) : null,
+        ]
+    },
+})
+
+
+const Barrier = component('.barrier', {
     css: `
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(.5, .5, .5, .5);
+    `,
+})
+
+
+const MainContent = component('.main-content', {
+    css: `
+        margin: 0 auto;
+        padding-top: 0.5rem;
+        width: 100%;
+        max-width: 60rem;
+        flex-grow: 1;
+        background-color: ${colours.background};
         display: flex;
-        gap: 1rem;
+        flex-direction: column;
+    `,
+    mobileCss: `
+        flex: 1 1 0px;
+        overflow-y: scroll;
+    `,
+})
+
+
+const DesktopNavTabs = component('.nav-tabs-desktop', {
+    css: `
+        flex-wrap: wrap;
+        z-index: 1;
+        display: flex;
+        gap: 0 1rem;
         background-color: ${colours.tabBackground || colours.background};
         padding: 0 .5rem .5rem;
         box-shadow: 0 .2rem .2rem #aaa;
-        z-index: 1;
+    `,
+    mobileCss: 'display: none;',
+    view(vnode) {
+        const {tabs, style} = vnode.attrs
+        return {
+            style: style,
+            children: tabs.map(args => m(NavTab, args)),
+        }
+    },
+})
+
+
+const NavTabsWithBottomBarOnMobile = component('.nav-tab-mbb', {
+    css: `
+        display: none;
     `,
     mobileCss: `
+        flex-wrap: wrap;
+        z-index: 1;
+        display: flex;
         order: 1;
         box-shadow: none;
         margin-bottom: 0;
@@ -80,7 +188,57 @@ export const NavigationTabs = component('.nav-tabs', {
     `,
     view(vnode) {
         const {tabs} = vnode.attrs
-        return tabs.map(args => m(NavTab, args))
+        return {
+            children: tabs.map(args => m(BottomNavTab, args)),
+        }
+    },
+})
+
+
+const NavTabSidebar = component('.nav-tabs-msb', {
+    css: `
+        position: absolute;
+        top: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background-color: ${colours.mobileTabBackground || colours.tabBackground || colours.background};
+        width: 85vw;
+        justify-content: center;
+    `,
+    oninit(vnode) {
+        this.open = false
+    },
+    view(vnode) {
+        const {open, tabs, closeSidebar} = vnode.attrs
+        return {
+            style: {
+                transform: open ? 'none' : 'translateX(-100%)',
+            },
+            children: tabs.map(args => m(SideNavTab, {...args, onclick: closeSidebar})),
+        }
+    },
+    onupdate(vnode) {
+        const {open} = vnode.attrs
+        let [animation] = vnode.dom.getAnimations()
+        if (!animation) {
+            const effect = new KeyframeEffect(
+                vnode.dom,
+                {
+                    transform: ['translateX(-100%)', 'translateX(0)'],
+                },
+                {
+                    duration: 400,
+                    easing: 'ease-in-out',
+                },
+            )
+            animation = new Animation(effect)
+        }
+        animation.playbackRate = open ? 1 : -1
+        if (open ^ this.open) {
+            animation.play()
+        }
+        this.open = open
     },
 })
 
@@ -103,23 +261,37 @@ const NavTab = component('a.nav-tab', {
             background-color: ${colours.tabHover};
         `,
     },
-    mobileCss: `
+    view(vnode) {
+        const {path, caption, icon, prefix, onclick} = vnode.attrs
+        const hash = location.hash.slice(2)
+        const selected = hash === path || hash.startsWith(prefix)
+        return {
+            class: combineClasses(vnode.attrs.class, selected ? 'selected' : null),
+            href: '#!' + path,
+            onclick: onclick,
+            children: [
+                buildImages(icon),
+                m('.nt-caption', caption),
+            ]
+        }
+    },
+})
+
+
+const BottomNavTab = component(NavTab, '.bottom', {
+    css: `
         flex-flow: column;
         flex-grow: 1;
         align-items: center;
     `,
-    view(vnode) {
-        const hash = location.hash.slice(2)
-        const selected = hash === vnode.attrs.path || hash.startsWith(vnode.attrs.prefix)
-        return {
-            class: combineClasses(vnode.attrs.class, selected ? 'selected' : null),
-            href: '#!' + vnode.attrs.path,
-            children: [
-                buildImages(vnode.attrs.icon),
-                m('.nt-caption', vnode.attrs.caption),
-            ]
-        }
-    },
+})
+
+
+const SideNavTab = component(NavTab, '.side', {
+    css: `
+        min-height: 2rem;
+        align-items: center;
+    `,
 })
 
 
@@ -141,6 +313,9 @@ export const SmallIconSpacer = component('div.small-icon-spacer', {
 })
 
 function buildImages(imageUrls) {
+    if (!imageUrls) {
+        return []
+    }
     if (!Array.isArray(imageUrls)) {
         imageUrls = [imageUrls]
     }
@@ -152,3 +327,58 @@ function buildImages(imageUrls) {
 }
 
 
+export const Button = component('span.button-border', {
+    css: {
+        '': `
+            padding: 0.6em;
+            margin: 0.6em 0;
+            border: 1px solid #aaa;
+            border-radius: 0.6em;
+            display: inline-block;
+            cursor: pointer;
+            align-self: center;
+            width: max-content;
+        `,
+        '.enabled:hover': `
+            background-color: rgba(255, 192, 64, 0.8);
+            filter: invert(1);
+        `,
+        '.disabled': `
+            filter: opacity(.3);
+            cursor: inherit;
+        `,
+    },
+    mobileCss: {
+        ' .large-screen-only': 'display: none',
+    },
+
+    view: (vnode) => {
+        const {disabled, onclick, text, style, img, neverCollapse} = vnode.attrs
+        return {
+            class: combineClasses(vnode.attrs.class, disabled ? 'disabled' : 'enabled'),
+            onclick: disabled ? undefined : onclick,
+            alt: text,
+            title: text,
+            style: style,
+            children: [
+                ...buildImages(img),
+                text ? m('span', {class: neverCollapse ? 'large-screen-only' : undefined}, [
+                    ' ',
+                    text,
+                    ...vnode.children,
+                ]) : null,
+            ],
+        }
+    },
+})
+
+
+export const BorderlessButton = component(Button, '.borderless', {
+    css: 'border: none',
+})
+
+
+export const MobileOnly = component('.mobile-only', {
+    css: 'display: none',
+    mobileCss: 'display: block',
+})

@@ -39,3 +39,7 @@ export const colours = {
     tabBackground: undefined,
 
 }
+
+export const paths = {
+    menuButton: 'assets/menu.svg',
+}
