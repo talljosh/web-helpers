@@ -16,6 +16,75 @@
  *
  */
 
+import {font as fontDb, colours as colourDb} from "./style.js"
+import {addCssRule} from "./css.js";
+
+
+export async function load({
+    favicon,
+    fontCssUrls = [],
+    cssUrls = [],
+    jsUrls = [],
+    mainModuleUrl,
+    font = {},
+    colours = {},
+}) {
+    Object.assign(fontDb, font)
+    Object.assign(colourDb, colours)
+
+    if (favicon) {
+        addLink({rel: 'icon', href: 'assets/favicon.svg', type: 'image/svg+xml'})
+    }
+
+    // Start loading web fonts
+    const webFontLoaders = fontCssUrls.map(url => new WebFontLoader(url))
+    const webFontPromises = webFontLoaders.map(loader => loader.load())
+
+    async function loadCssInOrder() {
+        // The order of CSS files impacts the CSS precedence behaviour
+        for (const cssUrl of cssUrls) {
+            await loadCss(cssUrl)
+        }
+    }
+
+    // Run JS scripts in parallel with each other and with CSS loading
+    await Promise.all([
+        loadCssInOrder(),
+        Promise.all(jsUrls.map(runJsScript)),
+    ])
+
+    // Wait for 5 more seconds, or until web fonts are completely loaded
+    await Promise.any([
+        Promise.all(webFontPromises),
+        new Promise(r => {setTimeout(r, 5000)})
+    ])
+
+    // Cancel any web fonts that are not yet loaded
+    webFontLoaders.map(loader => { loader.cancel() })
+
+    // Only proceed when the browser has completely processed any downloaded fonts
+    await document.fonts.ready
+
+    addCssRule(`body {
+        margin: 0;
+        font-family: ${fontDb.default};
+    }`)
+    addCssRule(`a {
+        color: ${colourDb.link};
+        text-decoration: none;
+    }`)
+    addCssRule(`a:visited { color: ${colourDb.linkVisited}; }`)
+    addCssRule(`a:active, a:hover { color: ${colourDb.linkHover}; }`)
+
+    if (mainModuleUrl) {
+        // Import JS dynamically here so it can assume mithril etc. is loaded
+        console.log(`Importing ${mainModuleUrl}...`)
+        const js = await import(mainModuleUrl)
+        console.log(`Running main() from ${mainModuleUrl}`)
+        await js.main()
+    }
+}
+
 
 export async function createDomNodeFromUrl(url, tagName) {
     const response = await fetch(url)

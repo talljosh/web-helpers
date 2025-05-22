@@ -16,7 +16,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import m from "./libs/mithril.js"
 import { addCssRules } from "./css.js"
 
 const existingComponents = {}
