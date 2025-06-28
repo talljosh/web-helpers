@@ -20,7 +20,11 @@ export * as effection from 'https://unpkg.com/effection@3.5.0/esm/mod.js?module'
 
 
 export function runCatchLog(scope, fn) {
-    return scope.run(fn).catch(console.error)
+    return scope.run(fn).catch(e => {
+        if (!isHalt(e)) {
+            console.error(e)
+        }
+    })
 }
 
 
@@ -34,6 +38,10 @@ export function createScope() {
     return scope
 }
 
+
+export function isHalt(e) {
+    return e instanceof Error && e.message === 'halted'
+}
 
 export class DelayedSingleCallback {
     /*
@@ -57,29 +65,41 @@ export class DelayedSingleCallback {
 
     *trigger(...args) {
         const self = this
-        const scope = yield* effection.useScope()
-        yield* effection.action((resolve, reject) => {
-            const thisTask = scope.run(function*() {
-                try {
-                    // Yield to ensure that thisTask is set
-                    yield* effection.sleep(1)
 
-                    // Stop the previous search, if any
-                    const oldTask = self.currentTask
-                    self.currentTask = thisTask
-                    if (oldTask) {
-                        yield* oldTask.halt()
-                    }
+        const thisTask = yield* effection.spawn(function* () {
+            // Yield to ensure that thisTask is set
+            yield* effection.sleep(1)
 
-                    yield* effection.sleep(self.delay)
-                    yield* self.callback(...args)
-                    resolve()
-                } catch(e) {
-                    reject(e)
-                }
-            })
-            return []
+            // Stop the previous search, if any
+            const oldTask = self.currentTask
+            self.currentTask = thisTask
+            if (oldTask) {
+                yield* oldTask.halt()
+            }
+
+            yield* effection.sleep(self.delay)
+            try {
+                yield* self.callback(...args)
+            } catch(e) {
+                console.error(e)
+            }
         })
+
+        try {
+            // Don't exit before thisTask is done as doing so would cause
+            // thisTask to halt
+            yield* thisTask
+        } catch(e) {
+            // We expect the task to be halted if a new one comes along
+            if (!isHalt(e)) {
+                console.error(e)
+            }
+        }
     }
 }
 
+
+export function* eFetch(resource, options={}) {
+    options.signal = yield* effection.useAbortSignal()
+    return yield* effection.until(fetch(resource, options))
+}
