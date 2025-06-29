@@ -11,10 +11,10 @@
 <div id="mocha"></div>
 <script type="module">
     import {expect, use} from 'https://unpkg.com/chai/chai.js'
-    import chaiAsPromised from 'https://unpkg.com/chai-as-promised/lib/chai-as-promised.js?module'
-    import {topScope} from './scopes.js'
+    // import chaiAsPromised from 'https://unpkg.com/chai-as-promised/lib/chai-as-promised.js?module'
+    import {topScope, scopedMethod} from './scopes.js'
 
-    use(chaiAsPromised)
+    // use(chaiAsPromised)
 
     mocha.setup('bdd')
     mocha.checkLeaks()
@@ -212,6 +212,61 @@
             }
         })
     })
+
+    describe('scopedMethod', () => {
+        it('runs the function in the correct scope', () => {
+            const scope = topScope.newScope()
+            try {
+                let called = false
+                const obj = {
+                    callback: scopedMethod(function* (s, input1, input2) {
+                        expect(this).to.equal(obj)
+                        expect(input1).to.equal('arg1')
+                        expect(input2).to.equal('arg2')
+
+                        // Check it's a child of the top scope
+                        expect(scope.children).to.include(s)
+                        called = true
+                    })
+                }
+
+                obj.callback(scope, 'arg1', 'arg2')
+                expect(called).to.be.true
+            } finally {
+                scope.close()
+            }
+        })
+        it('works correctly when yielded from an operation', async () => {
+            const scope = topScope.newScope()
+            try {
+                let called = false
+                let done
+                const p = new Promise(resolve => {done = resolve})
+                const obj = {
+                    scope,
+                    callback: scopedMethod(function* (s, input1, input2) {
+                        expect(this).to.equal(obj)
+                        expect(input1).to.equal('arg1')
+                        expect(input2).to.equal('arg2')
+                        return 'retval'
+                    })
+                }
+                scope.spawn(function* (s) {
+                    try {
+                        const val = yield obj.callback(s, 'arg1', 'arg2')
+                        expect(val).to.equal('retval')
+                        called = true
+                    } finally {
+                        done()
+                    }
+                })
+                await p
+                expect(called).to.be.true
+            } finally {
+                scope.close()
+            }
+        })
+    });
 
     mocha.run()
 </script>

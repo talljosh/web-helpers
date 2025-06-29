@@ -138,12 +138,12 @@ class Operation {
         }
 
         if (value[IsOperation]) {
-            value.joinedBy.push(this)
+            value.$join(this)
             return
         }
 
         if (value[IsScopedFunction]) {
-            value().joinedBy.push(this)
+            value().$join(this)
             return
         }
 
@@ -153,6 +153,26 @@ class Operation {
         }
 
         setTimeout(() => this.$continue({error: new Error('Yielded value is not an operation or promise')}))
+    }
+
+    $join(operation) {
+        switch(this.state) {
+            case OperationState.WAITING:
+            case OperationState.RUNNING:
+                this.joinedBy.push(operation)
+                break
+
+            case OperationState.DONE:
+                operation.$continue({returnValue: this.value})
+                break
+
+            case OperationState.ERROR:
+                operation.$continue({error: this.value})
+                break
+
+            case OperationState.HALTED:
+                operation.$continue()
+        }
     }
 
     halt() {
@@ -328,6 +348,23 @@ export function sleep(duration, signal) {
         }
     });
 }
+
+
+/**
+ * Creates a method that automatically runs within a scope when called.
+ * The method will be bound to the correct 'this' value and run within the scope
+ * of the provided parent scope.
+ *
+ * @param {Function} fn The generator function to be executed within a scope
+ * @returns {Function} A function that when called will run the generator function
+ *                    within the parent scope that is passed as first argument
+ */
+export function scopedMethod(fn) {
+    return function(parentScope, ...args) {
+        return parentScope.spawn(fn.bind(this), ...args)
+    }
+}
+
 
 /**
  * The top-level scope that serves as the root scope for all child scopes.
