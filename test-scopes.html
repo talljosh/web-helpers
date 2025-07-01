@@ -10,46 +10,13 @@
 <body>
 <div id="mocha"></div>
 <script type="module">
-    import {expect, use} from 'https://unpkg.com/chai/chai.js'
-    // import chaiAsPromised from 'https://unpkg.com/chai-as-promised/lib/chai-as-promised.js?module'
-    import {topScope, scopedMethod} from './scopes.js'
-
-    // use(chaiAsPromised)
+    import {expect} from 'https://unpkg.com/chai/chai.js'
+    import {topScope, scoped, AbortError} from './scopes.js'
 
     mocha.setup('bdd')
     mocha.checkLeaks()
 
     describe('Scope', () => {
-        describe('s(fn)', () => {
-            it('creates a callback', () => {
-                const callback = topScope(function*() {})
-                expect(callback).to.be.instanceOf(Function)
-            })
-            it('starts an operation when called', () => {
-                const callback = topScope(function*() {})
-                const result = callback()
-                expect(result.constructor.name).to.equal('Operation')
-                result.halt()
-            })
-        })
-
-        describe('s.spawn(fn)', () => {
-            it('starts an operation', () => {
-                const result = topScope.spawn(function*() {})
-                expect(result.constructor.name).to.equal('Operation')
-                result.halt()
-            })
-            it('runs to the first yield point before returning control', () => {
-                let lastPoint = 'A'
-                const operation = topScope.spawn(function* () {
-                    lastPoint = 'B'
-                    yield Promise.resolve('hello')
-                    lastPoint = 'C'
-                })
-                expect(lastPoint).to.equal('B')
-                operation.halt()
-            })
-        })
         describe('s.newScope()', () => {
             it('creates a new scope', () => {
                 const scope = topScope.newScope()
@@ -60,38 +27,121 @@
                 }
             })
         })
-        describe('s.close()', () => {
-            it('creates a new scope', () => {
+        describe('s.scoped(fn)', () => {
+            it('creates a scoped callback', () => {
                 const scope = topScope.newScope()
                 try {
-                    expect(scope.constructor.name).to.equal('Scope')
+                    const callback = scope.scoped(async() => {})
+                    expect(callback).to.be.instanceOf(Function)
+                } finally {
+                    scope.close()
+                }
+            })
+            it('starts an operation when called', () => {
+                const scope = topScope.newScope()
+                try {
+                    const callback = scope.scoped(async() => {})
+                    const result = callback()
+                    expect(result.constructor.name).to.equal('Operation')
+                    result.abort()
                 } finally {
                     scope.close()
                 }
             })
         })
+
+        describe('s.spawn(fn)', () => {
+            it('starts an operation', () => {
+                const result = topScope.spawn(async() => {})
+                expect(result.constructor.name).to.equal('Operation')
+                result.abort()
+            })
+            it('runs to the first yield point before returning control', () => {
+                let lastPoint = 'A'
+                const operation = topScope.spawn(async(s) => {
+                    lastPoint = 'B'
+                    await s(Promise.resolve('hello'))
+                    lastPoint = 'C'
+                })
+                expect(lastPoint).to.equal('B')
+                operation.abort()
+            })
+            it('returns a thenable', () => {
+                const result = topScope.spawn(async() => {})
+                expect(result.then).to.be.instanceOf(Function)
+                result.abort()
+            })
+        })
+        describe('s(operation)', () => {
+            it('raises if non-operation is passed', async() => {
+                const scope = topScope.newScope()
+                try {
+                    let raised = false
+                    try {
+                        const a = scope('hello')
+                    } catch(e) {
+                        raised = true
+                        expect(e).to.be.an.instanceOf(Error)
+                        expect(e.message).to.satisfy(m => m.startsWith('Expected an operation or promise'))
+                    }
+                    expect(raised).to.be.true
+                } finally {
+                    scope.close()
+                }
+            })
+        })
+        describe('s.sleep()', () => {
+            it('returns a promise that rejects if the scope is closed', async() => {
+                const scope = topScope.newScope()
+                let finalised = false
+                let sleeping
+                try {
+                    sleeping = scope.spawn(async(s) => {
+                        try {
+                            await scope.sleep(100)
+                        } finally {
+                            finalised = true
+                        }
+                    })
+                } finally {
+                    scope.close()
+                }
+                try {
+                    await sleeping
+                } catch(e) {
+                    expect(e).to.be.an.instanceOf(AbortError)
+                    expect(e.message).to.equal('Aborted')
+                }
+                expect(finalised).to.be.true
+            })
+        })
+
     })
     describe('Operation', () => {
         it('is passed a child scope', () => {
-            let called = false
-            const callback = topScope(function* (scope) {
-                expect(scope).to.be.instanceOf(Object)
+            const scope = topScope.newScope()
+            try {
+                let called = false
+                scope.spawn(async(s) => {
+                    expect(s).to.be.instanceOf(Object)
 
-                // Check it's a child of the top scope
-                expect(topScope.children).to.include(scope)
-                called = true
-            })
-            callback()
-            expect(called).to.be.true
+                    // Check it's a child of the top scope
+                    expect(scope.children).to.include(s)
+                    called = true
+                })
+                expect(called).to.be.true
+            } finally {
+                scope.close()
+            }
         })
-        it('runs nested functions', () => {
+        it('runs nested functions', async() => {
             const scope = topScope.newScope()
             try {
                 let calledOuter = false
                 let calledInner = false
-                scope.spawn(function* (s) {
+                await scope.spawn(async(s) => {
                     calledOuter = true
-                    yield s.spawn(function* () {
+                    await s.spawn(async() => {
                         calledInner = true
                     })
                 })
@@ -102,37 +152,13 @@
             }
         })
 
-        it('raises if non-operation is yielded', async () => {
-            const scope = topScope.newScope()
-            try {
-                let done
-                let raised = false
-                const p = new Promise(resolve => {done = resolve})
-                scope.spawn(function* (s) {
-                    try {
-                        const a = yield 'hello'
-                    } catch(e) {
-                        raised = true
-                        expect(e).to.be.an.instanceOf(Error)
-                        expect(e.message).to.equal('Yielded value is not an operation or promise')
-                    } finally {
-                        done()
-                    }
-                })
-                await p
-                expect(raised).to.be.true
-            } finally {
-                scope.close()
-            }
-        })
-
-        it('waits for yielded promises to complete', async () => {
+        it('waits for awaited promises to complete', async() => {
             const scope = topScope.newScope()
             try {
                 let done
                 const p = new Promise(resolve => {done = resolve})
-                scope.spawn(function* (s) {
-                    const val = yield new Promise(resolve => {
+                scope.spawn(async(s) => {
+                    const val = await new Promise(resolve => {
                         setTimeout(() => resolve('98a'), 1)
                     })
                     expect(val).to.equal('98a')
@@ -144,20 +170,20 @@
             }
         })
 
-        it('waits for yielded operations to complete', async () => {
+        it('waits for awaited operations to complete', async() => {
             const scope = topScope.newScope()
             try {
                 let finished = false
                 let done
                 const p = new Promise(resolve => {done = resolve})
                 const sentinel = {}
-                const operation1 = scope.spawn(function* (s) {
-                    return yield new Promise(resolve => {
+                const operation1 = scope.spawn(async(s) => {
+                    return await new Promise(resolve => {
                         setTimeout(() => resolve(sentinel), 1)
                     })
                 })
-                const operation2 = scope.spawn(function* (s) {
-                    const val = yield operation1
+                const operation2 = scope.spawn(async(s) => {
+                    const val = await operation1
                     finished = true
                     expect(val).to.equal(sentinel)
                     done()
@@ -169,57 +195,106 @@
             }
         })
 
-        it('waits for yielded ScopedFunctions to complete', async () => {
+        it('waits for awaited nested operations to complete', async() => {
+            const scope = topScope.newScope()
+            try {
+                let finishedOuter = false
+                let finishedInner = false
+                await scope.spawn(async(s) => {
+                    await s.spawn(async() => {
+                        await new Promise(r => {setTimeout(r, 1)})
+                        finishedInner = true
+                    })
+                    finishedOuter = true
+                })
+                expect(finishedInner).to.be.true
+                expect(finishedOuter).to.be.true
+            } finally {
+                scope.close()
+            }
+        })
+
+
+        it('waits for awaited ScopedFunctions to complete', async() => {
             const scope = topScope.newScope()
             try {
                 let finished = false
-                let done
-                const p = new Promise(resolve => {done = resolve})
                 const sentinel = {}
-                scope.spawn(function* (s) {
-                    const val = yield s(function* (s) {
-                        return yield new Promise(resolve => {
-                            setTimeout(() => resolve(sentinel), 1)
-                        })
-                    })
+                const scopedFunction = scoped(async(s) => sentinel)
+                await scope.spawn(async(s) => {
+                    const val = await scopedFunction(s)
                     finished = true
                     expect(val).to.equal(sentinel)
-                    done()
                 })
-                await p
                 expect(finished).to.be.true
             } finally {
                 scope.close()
             }
         })
 
-        it('receives the correct "this" value and args', () => {
+        it('closes its scope upon completion', async() => {
             const scope = topScope.newScope()
             try {
-                let called = false
-                const obj = {
-                    callback: scope(function* (s, input1, input2) {
-                        expect(this).to.equal(obj)
-                        expect(input1).to.equal('arg1')
-                        expect(input2).to.equal('arg2')
-                        called = true
-                    }, 'arg1')
+                let childScope
+                await scope.spawn(async(s) => {
+                    childScope = s
+                })
+                expect(childScope.closed).to.be.true
+                expect(scope.children).to.be.empty
+            } finally {
+                scope.close()
+            }
+        })
+
+        it('closes its scope upon error', async() => {
+            const scope = topScope.newScope()
+            try {
+                let childScope
+                let sawError = false
+                try {
+                    await scope.spawn(async (s) => {
+                        childScope = s
+                        throw new Error('test')
+                    })
+                } catch {
+                    // Expected
+                    sawError = true
                 }
-                obj.callback('arg2')
-                expect(called).to.be.true
+                expect(sawError).to.be.true
+                expect(childScope.closed).to.be.true
+                expect(scope.children).to.be.empty
+            } finally {
+                scope.close()
+            }
+        })
+
+        it('throws an error if closed with running children', async() => {
+            const scope = topScope.newScope()
+            try {
+                let sawError = false
+                try {
+                    await scope.spawn(async(s) => {
+                        const child = s.spawn(async(s) => s.sleep(1000))
+                    })
+                } catch(e) {
+                    sawError = true
+                    expect(e).to.be.an.instanceOf(Error)
+                    expect(e.message).to.equal('Operation finished with running child operations')
+                }
+                expect(sawError).to.be.true
             } finally {
                 scope.close()
             }
         })
     })
 
-    describe('scopedMethod', () => {
+    describe('scoped()', () => {
         it('runs the function in the correct scope', () => {
             const scope = topScope.newScope()
             try {
                 let called = false
                 const obj = {
-                    callback: scopedMethod(function* (s, input1, input2) {
+                    callback: scoped(async function(s, input1, input2) {
                         expect(this).to.equal(obj)
                         expect(input1).to.equal('arg1')
                         expect(input2).to.equal('arg2')
@@ -236,31 +311,24 @@
                 scope.close()
             }
         })
-        it('works correctly when yielded from an operation', async () => {
+
+        it('works correctly when awaited from an operation', async() => {
             const scope = topScope.newScope()
             try {
                 let called = false
-                let done
-                const p = new Promise(resolve => {done = resolve})
                 const obj = {
-                    scope,
-                    callback: scopedMethod(function* (s, input1, input2) {
+                    callback: scoped(async function(s, input1, input2) {
                         expect(this).to.equal(obj)
                         expect(input1).to.equal('arg1')
                         expect(input2).to.equal('arg2')
                         return 'retval'
                     })
                 }
-                scope.spawn(function* (s) {
-                    try {
-                        const val = yield obj.callback(s, 'arg1', 'arg2')
-                        expect(val).to.equal('retval')
-                        called = true
-                    } finally {
-                        done()
-                    }
+                await scope.spawn(async function(s) {
+                    const val = await s(obj.callback(s, 'arg1', 'arg2'))
+                    expect(val).to.equal('retval')
+                    called = true
                 })
-                await p
                 expect(called).to.be.true
             } finally {
                 scope.close()
