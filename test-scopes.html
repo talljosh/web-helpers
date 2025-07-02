@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <title>scopes.js :: Test Runner</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link href="https://unpkg.com/mocha/mocha.css" rel="stylesheet"/>
-    <script src="https://unpkg.com/mocha/mocha.js"></script>
+    <link href="https://unpkg.com/mocha@11.7.1/mocha.css" rel="stylesheet"/>
+    <script src="https://unpkg.com/mocha@11.7.1/mocha.js"></script>
 </head>
 <body>
 <div id="mocha"></div>
 <script type="module">
-    import {expect} from 'https://unpkg.com/chai/chai.js'
-    import {topScope, scoped, AbortError} from './scopes.js'
+    import {expect} from 'https://unpkg.com/chai@5.2.0/chai.js'
+    import {topScope, scoped, AbortedError} from './scopes.js'
 
     mocha.setup('bdd')
     mocha.checkLeaks()
@@ -78,7 +78,7 @@
                 try {
                     let raised = false
                     try {
-                        const a = scope('hello')
+                        const a = await scope('hello')
                     } catch(e) {
                         raised = true
                         expect(e).to.be.an.instanceOf(Error)
@@ -96,23 +96,28 @@
                 let finalised = false
                 let sleeping
                 try {
+                    let innerScope
                     sleeping = scope.spawn(async(s) => {
+                        innerScope = s
                         try {
-                            await scope.sleep(100)
+                            await s.sleep(100)
                         } finally {
                             finalised = true
                         }
                     })
+                    expect(innerScope).to.not.be.undefined
+                    innerScope.close()
+
+                    try {
+                        await sleeping
+                    } catch(e) {
+                        expect(e).to.be.an.instanceOf(AbortedError)
+                        expect(e.message).to.equal('Aborted')
+                    }
+                    expect(finalised).to.be.true
                 } finally {
                     scope.close()
                 }
-                try {
-                    await sleeping
-                } catch(e) {
-                    expect(e).to.be.an.instanceOf(AbortError)
-                    expect(e.message).to.equal('Aborted')
-                }
-                expect(finalised).to.be.true
             })
         })
 

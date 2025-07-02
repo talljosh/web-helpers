@@ -76,7 +76,9 @@ function makeCallable(obj) {
 }
 
 
-export class AbortError extends Error {}
+export class BaseAbortError extends Error {}
+export class AbortedError extends BaseAbortError { name = 'AbortedError' }
+export class AbortingError extends BaseAbortError { name = 'AbortingError' }
 
 
 const IsOperation = Symbol()
@@ -88,37 +90,77 @@ class Operation {
         if (parentScope.closed) {
             throw new Error('Cannot create an operation in a closed scope')
         }
-        this.$thenCalled = false
+        this._joined = false
         this.parentScope = parentScope
         this.scope = new Scope(parentScope, true)
-        this.promise = operation(this.scope, ...args)
-        if (!this.promise || !(this.promise.then instanceof Function)) {
+
+        const thenable = operation(this.scope, ...args)
+        if (!thenable || !(thenable.then instanceof Function)) {
             throw new Error('Expected an async function, got: ' + operation)
         }
 
-        this.promise = Promise.resolve(this.promise).then(result => {
-            if (this.scope._hasRunningChildren()) {
-                throw new Error('Operation finished with running child operations')
-            }
-            return result
-        }).catch(error => {
-            if (this.$thenCalled) {
-                throw error
-            }
-            // Give the caller 50 ms to attach an error handler
-            setTimeout(() => {
-                if (!error instanceof AbortError) {
-                    console.warn('Unhandled error in operation:', error)
-                }
-            }, 50)
-        }).finally(() => {
-            this.scope.close()
+        let returnToCaller, throwToCaller
+        this.$resultPromise = new Promise((resolve, reject) => {
+            returnToCaller = resolve
+            throwToCaller = reject
         })
+
+        ;(async() => {
+            try {
+                const result = await thenable
+                if (this.scope._hasRunningChildren()) {
+                    throw new Error('Operation finished with running child operations')
+                }
+                setTimeout(returnToCaller, 0, result)
+
+            } catch(e) {
+                const operationAborted = e instanceof AbortingError
+                if (operationAborted) {
+                    // The operation was aborted, but anyone waiting on this
+                    // operation needs to be able to distinguish between the
+                    // caller and child operation aborting.
+                    e = new AbortedError(e.message)
+                }
+                if (!this._joined) {
+                    // Give the caller 50 ms to attach an error handler before we
+                    // log the unhandled error.
+                    this.$pendingError = e
+                    this.$resultPromise = null
+                    setTimeout(() => {
+                        if (this.$pendingError && !operationAborted) {
+                            console.warn('Unhandled error in operation:', e)
+                        }
+                    }, 50)
+                } else {
+                    setTimeout(throwToCaller, 0, e)
+                }
+            } finally {
+                this.scope.close()
+            }
+        })()
     }
 
+    /*
+     * Defining then() here makes
+     *
+     *   `await s.spawn(async() => {...})`
+     *
+     * equivalent to `
+     *
+     *   `await s(s.spawn(async() => {...}))`
+     *
+     */
     then(onFulfilled, onRejected) {
-        this.$thenCalled = true
-        return this.parentScope(this.promise).then(onFulfilled, onRejected)
+        return this.parentScope(this).then(onFulfilled, onRejected)
+    }
+
+    _join() {
+        this._joined = true
+        if (this.$pendingError) {
+            this.$resultPromise = Promise.reject(this.$pendingError)
+            this.$pendingError = null
+        }
+        return this.$resultPromise
     }
 
     abort() {
@@ -153,37 +195,34 @@ class Scope {
         return self
     }
 
-    $call(thisArg, operationOrPromise, ...args) {
-        const promise = operationOrPromise[IsOperation] ? operationOrPromise.promise : operationOrPromise
+    async $call(thisArg, operationOrPromise) {
+        const promise = operationOrPromise[IsOperation] ? operationOrPromise._join() : operationOrPromise
         if (!promise.then) {
             throw new Error('Expected an operation or promise, got: ' + operationOrPromise)
         }
-        return this.$abortPoint(promise)
-    }
 
-    /**
-     * Wraps a promise to make it abort when the scope is closed.
-     * @param {Promise<any>} promise The promise to wrap
-     * @returns {Promise<any>} A promise that resolves with the original promise's value
-     *                        or rejects if the scope is closed
-     * @throws {AbortError} If the scope is already closed or gets closed while waiting
-     */
-    async $abortPoint(promise) {
         if (this.closed) {
-            throw new AbortError('Aborted')
+            promise.catch(e => { if (!e instanceof BaseAbortError) {
+                console.warn('Unhandled error in promise:', e)
+            }})
+            throw new AbortingError('Aborted')
         }
 
-        let rejectDueToAbort
-        const waitForAbort = new Promise((_, r) => { rejectDueToAbort = r })
-        function abortEventListener() {
-            rejectDueToAbort(new AbortError('Aborted'))
-        }
+        // Wait for the promise and abort if the scope is closed
+        let abortEventListener
+        const waitForAbort = new Promise(r => { abortEventListener = r })
         this.abortSignal.addEventListener('abort', abortEventListener, {once: true})
         try {
-            return await Promise.race([
+
+            const result = await Promise.race([
                 promise,
                 waitForAbort,
             ])
+            if (this.closed) {
+                throw new AbortingError('Aborted')
+            }
+            return result
+
         } finally {
             this.abortSignal.removeEventListener('abort', abortEventListener)
         }
@@ -231,15 +270,29 @@ class Scope {
         }
     }
 
-    fetch(url, options = {}) {
+    async fetch(url, options = {}) {
         if (this.closed) {
-            return Promise.reject(new AbortError('Scope already closed'))
+            throw new AbortingError('Scope already closed')
         }
-        return fetch(url, {...options, signal: this.abortSignal})
+        const result = await fetch(url, {...options, signal: this.abortSignal})
+        if (this.closed) {
+            throw new AbortingError('Scope already closed')
+        }
+        return result
     }
 
     sleep(duration) {
-        return sleep(duration, this.abortSignal)
+        return this.spawn(async(s) => {
+            let timeout
+            const p = new Promise(resolve => {
+                timeout = setTimeout(resolve, duration)
+            })
+            try {
+                await s(p)
+            } finally {
+                clearTimeout(timeout)
+            }
+        })
     }
 
     /**
@@ -255,31 +308,6 @@ class Scope {
             return parentScope.spawn(fn.bind(this), ...args)
         }
     }
-}
-
-
-/**
- * Sleeps for the specified duration unless aborted
- * @param {number} duration The duration to sleep in milliseconds
- * @param {AbortSignal} [signal] Optional abort signal to cancel the sleep
- * @returns {Promise<void>} A promise that resolves after the duration
- */
-export function sleep(duration, signal) {
-    return new Promise((resolve, reject) => {
-        if (signal?.aborted) {
-            reject(new AbortError('Aborted'))
-            return
-        }
-
-        const timer = setTimeout(resolve, duration)
-
-        if (signal) {
-            signal.addEventListener('abort', () => {
-                clearTimeout(timer)
-                reject(new AbortError('Aborted'))
-            }, {once: true})
-        }
-    })
 }
 
 
@@ -306,4 +334,4 @@ export function scoped(fn) {
  * The top-level scope that serves as the root scope for all child scopes.
  * @type {Scope}
  */
-export const topScope = new Scope()
+export const topScope = new Scope(undefined)
