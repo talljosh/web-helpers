@@ -145,7 +145,7 @@ export const App = component('.app', {
         const {
             title,
             heading,
-            tabs,
+            tabs = [],
             appButtons = [],
             pageButtons = [],
             maxMobileTabs = 4,
