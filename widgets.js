@@ -149,6 +149,7 @@ export const App = component('.app', {
             appButtons = [],
             pageButtons = [],
             maxMobileTabs = 4,
+            contentArgs = {},
         } = vnode.attrs
         const showMobileSideTabs = tabs.length > maxMobileTabs
         const showMobileBottomTabs = !showMobileSideTabs && tabs.length > 1
@@ -163,7 +164,7 @@ export const App = component('.app', {
                 }),
                 m(DesktopNavTabs, {tabs}),
                 showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,
-                m(MainContent, {heading, pageButtons}, vnode.children),
+                m(MainContent, {heading, pageButtons, ...contentArgs}, vnode.children),
             ]),
             showMobileSideTabs ? m(MobileOnly, [
                 this.sidebarOpen ? m(Barrier, {
@@ -198,17 +199,19 @@ const Barrier = component('.barrier', {
 const MainContent = component('.main-content', {
     css: {
         '': `
+            flex-grow: 1;
+            position: relative;
+            display: flex;
+        `,
+        ' .inner': `
             box-sizing: border-box;
             margin: 0 auto;
             padding: 0.5rem 1rem 0;
             width: 100%;
             max-width: 60rem;
-            flex-grow: 1;
             background-color: ${colours.background};
             display: flex;
             flex-direction: column;
-        `,
-        ' .h1': `
         `,
     },
     mobileCss: `
@@ -217,11 +220,11 @@ const MainContent = component('.main-content', {
         padding: .5rem;
     `,
     view(vnode) {
-        const {heading, pageButtons} = vnode.attrs
-        return [
+        const {heading, pageButtons, ...args} = vnode.attrs
+        return m('.inner', {...args}, [
             heading || pageButtons.length ? m(DesktopPageHeading, {heading, pageButtons}): null,
             ...vnode.children,
-        ]
+        ])
     }
 })
 
