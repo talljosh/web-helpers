@@ -29,7 +29,6 @@ from tortoise import Tortoise, Model, fields, connections
 here = Path(__file__).absolute().parent
 
 
-
 class BaseSiteModel(Model):
     auth_secret = fields.TextField(default=lambda: uuid.uuid4().hex)
     google_client_id = fields.TextField()
@@ -70,7 +69,7 @@ def make_app(app_name, orm_config, *, js_pages=(), static_path=here / 'static'):
 
 async def init_orm(app=None, orm_config=None, *, migrations_location=here / 'migrations'):
     orm_config = orm_config or app.ctx.orm_config
-    aerich_command = aerich.Command(tortoise_config=orm_config, location=migrations_location)
+    aerich_command = aerich.Command(tortoise_config=orm_config, location=str(migrations_location))
 
     await Tortoise.init(config=orm_config)
     await aerich_command.init()
@@ -93,4 +92,3 @@ async def init_orm(app=None, orm_config=None, *, migrations_location=here / 'mig
 
 async def close_orm(app=None):
     await connections.close_all()
-
