@@ -132,8 +132,8 @@ export const App = component('.app', {
                     heading: heading,
                     menuToggleCallback: showMobileSideTabs ? (v) => {this.sidebarOpen = v} : null,
                 }),
-                m(DesktopNavTabs, {tabs: tabs}),
-                showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs: tabs}) : null,
+                m(DesktopNavTabs, {tabs}),
+                showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,
                 m(MainContent, {heading: heading}, vnode.children),
             ]),
             showMobileSideTabs ? m(MobileOnly, [
@@ -145,7 +145,7 @@ export const App = component('.app', {
                 m(NavTabSidebar, {
                     appTitle: title,
                     open: this.sidebarOpen,
-                    tabs: tabs,
+                    tabs,
                     closeSidebar: () => {this.sidebarOpen = false},
                 }),
             ]) : null,
@@ -338,7 +338,7 @@ const NavTab = component('a.nav-tab', {
         return {
             class: combineClasses(vnode.attrs.class, selected ? 'selected' : null),
             href: '#!' + path,
-            onclick: onclick,
+            onclick,
             children: [
                 buildImages(icon),
                 m('.nt-caption', caption),
@@ -457,4 +457,21 @@ export const MobileOnly = component('.mobile-only', {
 export const DesktopOnly = component('.desktop-only', {
     css: 'display: block',
     mobileCss: 'display: none',
+})
+
+
+export const MessageWithButton = component('.message-and-button', {
+    css: `
+        text-align: center;
+        margin: auto;
+        padding-bottom: 3em;
+    `,
+    view(vnode) {
+        const {message, button} = vnode.attrs
+        return [
+            m('div', message),
+            m(Button, button),
+            m('div', ' ')
+        ]
+    }
 })
