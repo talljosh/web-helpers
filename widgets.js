@@ -574,3 +574,39 @@ export const BuildWhenVisible = {
 }
 
 
+export const GoogleSignInButton = {
+    view(vnode) {
+        const {onerror} = vnode
+        return typeof google === 'undefined' ? [
+                m('script[src=https://accounts.google.com/gsi/client]', {
+                    onload: () => m.redraw(),
+                    onerror,
+                }),
+                m(Spinner),
+            ] :
+            m(GoogleSignInButtonInner, {...vnode.attrs})
+    }
+}
+
+
+const GoogleSignInButtonInner = {
+    oncreate(vnode) {
+        const {googleClientId, callback} = vnode.attrs
+        google.accounts.id.initialize({
+            client_id: googleClientId,
+            callback,
+        })
+
+        google.accounts.id.renderButton(vnode.dom, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            shape: 'pill',
+            logo_alignment: 'left',
+            text: 'signin_with',
+        })
+    },
+    view: function() {
+        return m('div', {style: 'display: inline-block'}, 'Google authentication is not correctly configured on the server.')
+    },
+}
