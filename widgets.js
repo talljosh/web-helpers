@@ -16,14 +16,30 @@
  *
  */
 
-import { component } from "./mithrilx.js"
-import {font, colours, paths} from "./style.js"
 import {addCssRule} from "./css.js";
+import {component} from "./mithrilx.js"
+import {font, colours, paths} from "./style.js"
 
 
 export function combineClasses(...args) {
     return args.filter(arg => arg).join(' ')
 }
+
+
+addCssRule(`@keyframes spin {
+    to { transform: rotate(360deg); }
+}`)
+export const Spinner = component('.spinner', {
+    css: `
+        margin: .75rem auto;
+        width: 2rem;
+        height: 2rem;
+        border: 3px solid rgba(255, 255, 255, .3);
+        border-radius: 50%;
+        border-top-color: #359;
+        animation: spin 1s ease-in-out infinite;
+    `,
+})
 
 
 const HeaderBar = {
@@ -41,6 +57,7 @@ const MobileHeaderBar = component('.m-header-bar', {
         '': `
             background-color: ${colours.headerBackground || colours.background};
             padding: 0 .5rem;
+            gap: .5rem;
             flex-direction: row;
             min-height: 3rem;
             box-shadow: 0 .2rem .2rem #aaa;
@@ -58,13 +75,15 @@ const MobileHeaderBar = component('.m-header-bar', {
     },
     mobileCss: 'display: flex',
     view(vnode) {
-        const {title, heading, menuToggleCallback} = vnode.attrs
+        const {title, heading, menuToggleCallback, pageButtons, appButtons} = vnode.attrs
         return [
             menuToggleCallback ? m(BorderlessButton, {
                 img: paths.menuButton,
                 onclick: () => {menuToggleCallback(true)},
             }) : null,
             m('span.site-title', heading || title),
+            pageButtons.map(b => m(Button, b)),
+            appButtons.map(b => m(Button, b)),
         ]
     },
 })
@@ -93,11 +112,12 @@ const DesktopHeaderBar = component('.header-bar', {
     },
     mobileCss: 'display: none',
     view(vnode) {
-        const {title} = vnode.attrs
+        const {title, appButtons = []} = vnode.attrs
         return [
             m('span.site-title', [
-                m('a.site-title', {href: '#!/'}, title),
+                m('a.site-title', {href: m.route.prefix + '/'}, title),
             ]),
+            appButtons.map(b => m(Button, b)),
         ]
     },
 })
@@ -122,19 +142,28 @@ export const App = component('.app', {
         this.sidebarOpen = false
     },
     view(vnode) {
-        const {title, heading, tabs, maxMobileTabs = 4} = vnode.attrs
+        const {
+            title,
+            heading,
+            tabs,
+            appButtons = [],
+            pageButtons = [],
+            maxMobileTabs = 4,
+        } = vnode.attrs
         const showMobileSideTabs = tabs.length > maxMobileTabs
         const showMobileBottomTabs = !showMobileSideTabs && tabs.length > 1
         return [
             m('.main-container', [
                 m(HeaderBar, {
                     title: title || 'Untitled Site',
-                    heading: heading,
+                    heading,
                     menuToggleCallback: showMobileSideTabs ? (v) => {this.sidebarOpen = v} : null,
+                    appButtons,
+                    pageButtons,
                 }),
                 m(DesktopNavTabs, {tabs}),
                 showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,
-                m(MainContent, {heading: heading}, vnode.children),
+                m(MainContent, {heading, pageButtons}, vnode.children),
             ]),
             showMobileSideTabs ? m(MobileOnly, [
                 this.sidebarOpen ? m(Barrier, {
@@ -180,9 +209,6 @@ const MainContent = component('.main-content', {
             flex-direction: column;
         `,
         ' .h1': `
-            font-family: ${font.header || font.default};
-            font-size: 1.5rem;
-            padding: 1rem 0 1rem;
         `,
     },
     mobileCss: `
@@ -191,12 +217,39 @@ const MainContent = component('.main-content', {
         padding: .5rem;
     `,
     view(vnode) {
-        const {heading} = vnode.attrs
+        const {heading, pageButtons} = vnode.attrs
         return [
-            heading ? m(DesktopOnly, m('.h1', heading)): null,
+            heading || pageButtons.length ? m(DesktopPageHeading, {heading, pageButtons}): null,
             ...vnode.children,
         ]
     }
+})
+
+
+const DesktopPageHeading = component('.page-heading', {
+    css: {
+        '': `
+            display: flex;
+            flex-direction: row;
+        `,
+        ' span.heading': `
+            font-family: ${font.header || font.default};
+            font-size: 1.5rem;
+            padding: 1rem 0 1rem;
+            flex-basis: 5em;
+            flex-grow: 1;
+            align-self: center;
+            margin: .2em .2em .2em 0;
+        `,
+    },
+    mobileCss: 'display: none',
+    view(vnode) {
+        const {heading, pageButtons = []} = vnode.attrs
+        return [
+            m('span.heading', heading),
+            pageButtons.map(b => m(Button, b)),
+        ]
+    },
 })
 
 
@@ -330,14 +383,17 @@ const NavTab = component('a.nav-tab', {
         ':hover': `
             background-color: ${colours.tabHover};
         `,
+        ':visited': `
+            color: inherit;
+        `,
     },
     view(vnode) {
         const {path, caption, icon, prefix, onclick} = vnode.attrs
-        const hash = location.hash.slice(2)
-        const selected = hash === path || hash.startsWith(prefix)
+        const currentPath = location.hash.slice(2).split('?', 1)[0]
+        const selected = currentPath === path || currentPath.startsWith(prefix)
         return {
             class: combineClasses(vnode.attrs.class, selected ? 'selected' : null),
-            href: '#!' + path,
+            href: m.route.prefix + path,
             onclick,
             children: [
                 buildImages(icon),
@@ -423,7 +479,7 @@ export const Button = component('span.button-border', {
     },
 
     view: (vnode) => {
-        const {disabled, onclick, text, style, img, neverCollapse} = vnode.attrs
+        const {disabled, onclick, text, style, img, neverCollapse, ...attrs} = vnode.attrs
         return {
             class: combineClasses(vnode.attrs.class, disabled ? 'disabled' : 'enabled'),
             onclick: disabled ? undefined : onclick,
@@ -432,12 +488,13 @@ export const Button = component('span.button-border', {
             style: style,
             children: [
                 ...buildImages(img),
-                text ? m('span', {class: neverCollapse ? 'large-screen-only' : undefined}, [
+                text ? m('span', {class: !neverCollapse ? 'large-screen-only' : undefined}, [
                     ' ',
                     text,
                     ...vnode.children,
                 ]) : null,
             ],
+            ...attrs,
         }
     },
 })
@@ -475,3 +532,42 @@ export const MessageWithButton = component('.message-and-button', {
         ]
     }
 })
+
+
+export const TriggerWhenVisible = component('.trigger', {
+    css: 'min-height: 1px',
+    oncreate(vnode) {
+        this.io = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    vnode.attrs.callback()
+                    return
+                }
+            }
+        }, {
+            root: vnode.attrs.root,
+        })
+        vnode.state.io.observe(vnode.dom)
+    },
+    onbeforeremove(vnode) {
+        vnode.state.io.disconnect()
+        vnode.state.io = undefined
+    },
+})
+
+
+export const BuildWhenVisible = {
+    view(vnode) {
+        if (this.seen) {
+            return vnode.children
+        }
+        return m(TriggerWhenVisible, {
+            callback: () => {
+                this.seen = true
+                m.redraw()
+            }
+        })
+    },
+}
+
+
