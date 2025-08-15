@@ -32,7 +32,7 @@ export async function load({
 }) {
     Object.assign(fontDb, font)
     Object.assign(colourDb, colours)
-    Object.assign(pathDb, paths),
+    Object.assign(pathDb, paths)
 
     if (favicon) {
         addLink({rel: 'icon', href: 'assets/favicon.svg', type: 'image/svg+xml'})
