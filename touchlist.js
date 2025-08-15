@@ -77,6 +77,7 @@ export const TouchList = component('.touch-list', {
                     drag: this.drag,
                     before: item,
                     after: index === 0 ? undefined : items[index - 1],
+                    index,
                     oninsert,
                     addItemText,
                 }),
@@ -86,7 +87,7 @@ export const TouchList = component('.touch-list', {
                         self.itemDoms.set(item, vnode.dom)
                     },
                     ondragstart: e => {
-                        this.drag = {item}
+                        this.drag = {item, fromIndex: index}
                         e.dataTransfer.setData('text/plain', '[item]')
                     },
                     ondragend: e => {
@@ -94,7 +95,13 @@ export const TouchList = component('.touch-list', {
                         this.drag = {}
                         e.target.draggable = false
                         if ((dragDetails.before || dragDetails.after) && dragDetails.item !== dragDetails.before && dragDetails.item !== dragDetails.after) {
-                            onreorder(dragDetails)
+                            const {dropIndex, ...callbackArgs} = dragDetails
+                            callbackArgs.toIndex = dropIndex < callbackArgs.fromIndex ? dropIndex : dropIndex - 1
+                            callbackArgs.redraw = e.redraw
+                            onreorder(callbackArgs)
+                            e.redraw = callbackArgs.redraw
+                        } else {
+                            e.redraw = false
                         }
                     },
                 }, [
@@ -133,6 +140,7 @@ export const TouchList = component('.touch-list', {
             m(TouchListGap, {
                 drag: this.drag,
                 after: items[items.length - 1],
+                index: items.length,
                 oninsert,
                 addItemText,
             }),
@@ -214,7 +222,14 @@ const TouchListGap = component('.touch-list-gap', {
         `,
     },
     view(vnode) {
-        const {drag, before, after, oninsert, addItemText = 'Add item'} = vnode.attrs
+        const {
+            drag,
+            before,
+            after,
+            index,
+            oninsert,
+            addItemText = 'Add item',
+        } = vnode.attrs
         if (!drag.item) {
             this.showDropZone = false
         }
@@ -224,11 +239,12 @@ const TouchListGap = component('.touch-list-gap', {
                     this.showDropZone = true
                     drag.before = before
                     drag.after = after
+                    drag.dropIndex = index
                 },
                 ondragleave: (e) => {
                     if (this.showDropZone) {
                         this.showDropZone = false
-                        drag.before = drag.after = undefined
+                        drag.before = drag.after = drag.dropIndex = undefined
                     } else {
                         e.redraw = false
                     }
@@ -239,8 +255,10 @@ const TouchListGap = component('.touch-list-gap', {
             }, [this.showDropZone ? m('.line') : null])
         :
             m('.insert-row', m('.insert-link', {
-                onclick: () => {
-                    oninsert({before, after})
+                onclick: e => {
+                    const args = {before, after, index, redraw: e.redraw}
+                    oninsert(args)
+                    e.redraw = args.redraw
                 },
             },[
                 m('.line'),
