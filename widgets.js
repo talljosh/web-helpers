@@ -179,9 +179,75 @@ export const App = component('.app', {
                     closeSidebar: () => {this.sidebarOpen = false},
                 }),
             ]) : null,
+            m(Toasts),
         ]
     },
 })
+
+
+addCssRule(`@keyframes fadein {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}`)
+addCssRule(`@keyframes fadeout {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}`)
+const Toasts = component('.toasts', {
+    css: {
+        '': `
+            position: fixed;
+            bottom: 2.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: .5rem;
+            align-items: center;
+        `,
+        ' .toast': `
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: .5rem 1rem;
+            border-radius: .5rem;
+            animation: fadein 0.25s;
+        `,
+        ' .toast.removed': `
+            animation: fadeout 0.5s;
+        `,
+    },
+    view() {
+        return visibleToasts.map(toast =>
+            m('.toast', {
+                key: toast.key,
+                onbeforeremove: (vnode) => {
+                    vnode.dom.classList.add('removed')
+                    return new Promise(resolve => vnode.dom.addEventListener('animationend', resolve))
+                },
+            }, toast.message)
+        )
+    }
+})
+
+
+const visibleToasts = []
+
+
+export function showToast(message, duration = 3000) {
+    const toast = {
+        key: Math.random().toString(36).substring(2),
+        message,
+    }
+    visibleToasts.push(toast)
+    m.redraw()
+    setTimeout(() => {
+        const i = visibleToasts.indexOf(toast)
+        if (i >= 0) {
+            visibleToasts.splice(i, 1)
+            m.redraw()
+        }
+    }, duration)
+}
 
 
 const Barrier = component('.barrier', {
