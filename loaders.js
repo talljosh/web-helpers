@@ -16,7 +16,7 @@
  *
  */
 
-import {font as fontDb, colours as colourDb} from "./style.js"
+import {font as fontDb, colours as colourDb, paths as pathDb} from "./style.js"
 import {addCssRule} from "./css.js";
 
 
@@ -28,9 +28,11 @@ export async function load({
     mainModuleUrl,
     font = {},
     colours = {},
+    paths = {},
 }) {
     Object.assign(fontDb, font)
     Object.assign(colourDb, colours)
+    Object.assign(pathDb, paths),
 
     if (favicon) {
         addLink({rel: 'icon', href: 'assets/favicon.svg', type: 'image/svg+xml'})
