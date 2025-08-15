@@ -38,8 +38,14 @@ export const colours = {
     titleHover: undefined,
     tabBackground: undefined,
 
+    touchListItemBackground: '#eee',
+    touchListItemShadow: '#aaa',
+    touchListItemHover: '#ddd',
+    touchListInsertLine: 'blue',
+    touchListReorderLine: 'red',
 }
 
 export const paths = {
     menuButton: 'assets/menu.svg',
+    dragHandle: 'assets/drag-handle.svg',
 }

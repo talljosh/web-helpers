@@ -1,0 +1,252 @@
+/* touchlist.js: Reorderable list using mithrilx.js and drag-drop-touch.js
+ * Copyright Joshua D. Bartlett
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ */
+
+import {component} from "./mithrilx.js";
+import {enableDragDropTouch} from "./libs/drag-drop-touch.esm.js";
+import {colours, paths} from "./style.js";
+
+
+/**
+ * TouchList: A list of items that can be reordered using drag-drop-touch.js
+ *
+ * vnode attrs:
+ *   items: Array of items
+ *   onreorder: Function to call when the list is reordered
+ *   oninsert: Function to call when a new item is inserted
+ *   itemView: mithril component to use for each item
+ *   addItemText: Text to display for the "add item" link
+ */
+export const TouchList = component('.touch-list', {
+    css: {
+        '': `
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 60rem;
+            margin: 0 auto;
+        `,
+        ' .item': `
+            background-color: ${colours.touchListItemBackground};
+            border-radius: 1rem;
+            box-shadow: 0 0 1rem ${colours.touchListItemShadow};
+            padding: 1rem;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: .75rem;
+        `,
+        ' .item img.handle': `
+            width: 1.5rem;
+            height: 1.5rem;
+            cursor: grab;
+            user-select: none;
+        `,
+        ' .item:hover': `
+            background-color: ${colours.touchListItemHover};
+        `,
+    },
+    oninit(vnode) {
+        this.drag = {}
+        this.itemDoms = new WeakMap()
+    },
+    oncreate(vnode) {
+        enableDragDropTouch(vnode.dom, vnode.dom)
+    },
+    view(vnode) {
+        const {items, onreorder, oninsert, itemView, addItemText} = vnode.attrs
+        const self = this
+        return [
+            ...items.entries().map(([index, item]) => [
+                m(TouchListGap, {
+                    key: item.key ? `b${item.key}` : undefined,
+                    drag: this.drag,
+                    before: item,
+                    after: index === 0 ? undefined : items[index - 1],
+                    oninsert,
+                    addItemText,
+                }),
+                m('.item', {
+                    key: item.key ? `i${item.key}` : undefined,
+                    oncreate(vnode) {
+                        self.itemDoms.set(item, vnode.dom)
+                    },
+                    ondragstart: e => {
+                        this.drag = {item}
+                        e.dataTransfer.setData('text/plain', '[item]')
+                    },
+                    ondragend: e => {
+                        const dragDetails = this.drag
+                        this.drag = {}
+                        e.target.draggable = false
+                        if (dragDetails.before || dragDetails.after) {
+                            onreorder(dragDetails)
+                        }
+                    },
+                }, [
+                    m('img.handle', {
+                        draggable: false,
+                        src: paths.dragHandle,
+                        onpointerdown: e => {
+                            const dom = self.itemDoms.get(item)
+                            dom.draggable = true
+                            // Allow DragDropTouch to pick this up on touch devices
+                            dom.dispatchEvent(new TouchEvent('touchstart', {
+                                bubbles: true,
+                                touches: [new Touch({
+                                    identifier: 1,
+                                    target: dom,
+                                    clientX: e.clientX,
+                                    clientY: e.clientY,
+                                    screenX: e.screenX,
+                                    screenY: e.screenY,
+                                    pageX: e.pageX,
+                                    pageY: e.pageY,
+                                    force: 1,
+                                })],
+                            }))
+                        },
+                        onpointerup: e => {
+                            self.itemDoms.get(item).draggable = false
+                        },
+                        onpointercancel: e => {
+                            self.itemDoms.get(item).draggable = false
+                        },
+                    }),
+                    m(itemView, {item}),
+                ]),
+            ]),
+            m(TouchListGap, {
+                drag: this.drag,
+                after: items[items.length - 1],
+                oninsert,
+                addItemText,
+            }),
+        ]
+    }
+})
+
+const TouchListGap = component('.touch-list-gap', {
+    css: {
+        '': `
+            width: 100%;
+            height: 1.5rem;
+            min-height: 0;
+        `,
+        ' .dragging': `
+            position: relative;
+            height: 4rem;
+            top: -1.25rem;
+            z-order: 1;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            justify-content: center;
+        `,
+        ' > div': `
+            margin: 0 auto;
+            width: 100%;
+            height: 100%;
+        `,
+        ' .insert-row': `
+            display: flex;
+        `,
+        ' .insert-link': `
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            justify-content: center;
+        `,
+        ':hover .insert-link': `
+            opacity: 1;
+            z-order: 1;
+        `,
+        ' img.icon': `
+            height: 1.5rem;
+            opacity: .5;
+        `,
+        ' .insert-link .line': `
+            flex-grow: 1;
+            height: .1rem;
+            background-color: ${colours.touchListInsertLine};
+            box-shadow: 0 0 .3rem ${colours.touchListInsertLine};
+        `,
+        ' .dragging .line': `
+            flex-grow: 1;
+            height: .1rem;
+            background-color: ${colours.touchListReorderLine};
+            box-shadow: 0 0 .3rem ${colours.touchListReorderLine};
+            pointer-events: none;
+        `,
+    },
+    mobileCss: {
+        ' .insert-row': `
+            justify-content: end;
+        `,
+        ' .insert-link': `
+            width: auto;
+            opacity: 1;
+            padding-left: 1rem;
+        `,
+        ' .insert-link .line': `
+            display: none;
+        `,
+        ' .not-mobile': `
+            display: none;
+        `,
+    },
+    view(vnode) {
+        const {drag, before, after, oninsert, addItemText = 'Add item'} = vnode.attrs
+        if (!drag.item) {
+            this.showDropZone = false
+        }
+        return drag.item ?
+            m('.dragging', {
+                ondragenter: (e) => {
+                    this.showDropZone = true
+                    drag.before = before
+                    drag.after = after
+                },
+                ondragleave: (e) => {
+                    if (this.showDropZone) {
+                        this.showDropZone = false
+                        drag.before = drag.after = undefined
+                    } else {
+                        e.redraw = false
+                    }
+                },
+                ondragover: (e) => {
+                    e.preventDefault()
+                },
+            }, [this.showDropZone ? m('.line') : null])
+        :
+            m('.insert-row', m('.insert-link', {
+                onclick: () => {
+                    oninsert({before, after})
+                },
+            },[
+                m('.line'),
+                m('img.icon', {src: 'assets/plus-circle.svg'}),
+                m('.not-mobile', addItemText),
+                m('.line'),
+            ]))
+    }
+})
