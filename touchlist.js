@@ -93,7 +93,7 @@ export const TouchList = component('.touch-list', {
                         const dragDetails = this.drag
                         this.drag = {}
                         e.target.draggable = false
-                        if (dragDetails.before || dragDetails.after) {
+                        if ((dragDetails.before || dragDetails.after) && dragDetails.item !== dragDetails.before && dragDetails.item !== dragDetails.after) {
                             onreorder(dragDetails)
                         }
                     },
@@ -218,7 +218,7 @@ const TouchListGap = component('.touch-list-gap', {
         if (!drag.item) {
             this.showDropZone = false
         }
-        return drag.item ?
+        return drag.item && drag.item !== before && drag.item !== after ?
             m('.dragging', {
                 ondragenter: (e) => {
                     this.showDropZone = true
