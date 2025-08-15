@@ -214,11 +214,15 @@ const MainContent = component('.main-content', {
             flex-direction: column;
         `,
     },
-    mobileCss: `
-        flex: 1 1 0px;
-        overflow-y: scroll;
-        padding: .5rem;
-    `,
+    mobileCss: {
+        '': `
+            flex: 1 1 0px;
+        `,
+        ' .inner': `
+            padding: .5rem;
+            overflow-y: scroll;
+        `,
+    },
     view(vnode) {
         const {heading, pageButtons, ...args} = vnode.attrs
         return m('.inner', {...args}, [
