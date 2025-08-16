@@ -537,6 +537,7 @@ export const Button = component('span.button-border', {
             cursor: pointer;
             align-self: center;
             width: max-content;
+            flex-shrink: 0;
         `,
         '.enabled:hover': `
             background-color: rgba(255, 192, 64, 0.8);

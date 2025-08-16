@@ -25,11 +25,14 @@ import {colours, paths} from "./style.js";
  * TouchList: A list of items that can be reordered using drag-drop-touch.js
  *
  * vnode attrs:
- *   items: Array of items
+ *   items: Array of items, which must have at least one property that's a unique key
+ *   keyName: Name of the property that's a unique key (default: 'key')
  *   onreorder: Function to call when the list is reordered
  *   oninsert: Function to call when a new item is inserted
  *   itemView: mithril component to use for each item
+ *   itemViewArgs: Extra arguments to pass to the itemView component
  *   addItemText: Text to display for the "add item" link
+ *   showInsert: Whether to show the insert link (default: true)
  */
 export const TouchList = component('.touch-list', {
     css: {
@@ -62,29 +65,42 @@ export const TouchList = component('.touch-list', {
     },
     oninit(vnode) {
         this.drag = {}
-        this.itemDoms = new WeakMap()
+        this.domsByKey = new Map()
     },
     oncreate(vnode) {
         enableDragDropTouch(vnode.dom, vnode.dom)
     },
     view(vnode) {
-        const {items, onreorder, oninsert, itemView, addItemText} = vnode.attrs
+        const {
+            items,
+            onreorder,
+            oninsert,
+            itemView,
+            itemViewArgs = {},
+            addItemText,
+            showInsert,
+            keyName = 'key',
+        } = vnode.attrs
         const self = this
+
+        this.domsByKey = new Map(items.map(item => [item[keyName], this.domsByKey.get(item[keyName])]))
+
         return [
             ...items.entries().map(([index, item]) => [
                 m(TouchListGap, {
-                    key: item.key ? `b${item.key}` : undefined,
+                    key: `b${item[keyName]}`,
                     drag: this.drag,
                     before: item,
                     after: index === 0 ? undefined : items[index - 1],
                     index,
                     oninsert,
                     addItemText,
+                    showInsert,
                 }),
                 m('.item', {
-                    key: item.key ? `i${item.key}` : undefined,
+                    key: `i${item[keyName]}`,
                     oncreate(vnode) {
-                        self.itemDoms.set(item, vnode.dom)
+                        self.domsByKey.set(item[keyName], vnode.dom)
                     },
                     ondragstart: e => {
                         this.drag = {item, fromIndex: index}
@@ -109,7 +125,7 @@ export const TouchList = component('.touch-list', {
                         draggable: false,
                         src: paths.dragHandle,
                         onpointerdown: e => {
-                            const dom = self.itemDoms.get(item)
+                            const dom = self.domsByKey.get(item[keyName])
                             dom.draggable = true
                             // Allow DragDropTouch to pick this up on touch devices
                             dom.dispatchEvent(new TouchEvent('touchstart', {
@@ -128,13 +144,13 @@ export const TouchList = component('.touch-list', {
                             }))
                         },
                         onpointerup: e => {
-                            self.itemDoms.get(item).draggable = false
+                            self.domsByKey.get(item[keyName]).draggable = false
                         },
                         onpointercancel: e => {
-                            self.itemDoms.get(item).draggable = false
+                            self.domsByKey.get(item[keyName]).draggable = false
                         },
                     }),
-                    m(itemView, {item}),
+                    m(itemView, {...itemViewArgs, item}),
                 ]),
             ]),
             m(TouchListGap, {
@@ -143,6 +159,7 @@ export const TouchList = component('.touch-list', {
                 index: items.length,
                 oninsert,
                 addItemText,
+                showInsert,
             }),
         ]
     }
@@ -154,6 +171,7 @@ const TouchListGap = component('.touch-list-gap', {
             width: 100%;
             height: 1.5rem;
             min-height: 0;
+            user-select: none;
         `,
         ' .dragging': `
             position: relative;
@@ -229,6 +247,7 @@ const TouchListGap = component('.touch-list-gap', {
             index,
             oninsert,
             addItemText = 'Add item',
+            showInsert = true,
         } = vnode.attrs
         if (!drag.item) {
             this.showDropZone = false
@@ -253,7 +272,7 @@ const TouchListGap = component('.touch-list-gap', {
                     e.preventDefault()
                 },
             }, [this.showDropZone ? m('.line') : null])
-        :
+        : showInsert ?
             m('.insert-row', m('.insert-link', {
                 onclick: e => {
                     const args = {before, after, index, redraw: e.redraw}
@@ -266,5 +285,6 @@ const TouchListGap = component('.touch-list-gap', {
                 m('.not-mobile', addItemText),
                 m('.line'),
             ]))
+        : null
     }
 })
