@@ -681,3 +681,89 @@ const GoogleSignInButtonInner = {
         return m('div', {style: 'display: inline-block'}, 'Google authentication is not correctly configured on the server.')
     },
 }
+
+
+export const ItemWithActions = component('.item-with-actions', {
+    css: {
+        '': `
+            display: flex;
+            position: relative;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 1rem;
+            width: 100%;
+        `,
+        ' .actions-list': `
+            position: absolute;
+            top: 3em;
+            right: 0;
+            width: max-content;
+            max-width: 100%;
+            z-index: 1;
+            background-color: ${colours.actionListBackground || colours.background};
+            border: 1px solid ${colours.actionListBorder};
+            border-radius: .5rem;
+            box-shadow: 0 .2rem .2rem ${colours.actionListShadow};
+            overflow: hidden;
+        `,
+    },
+    view(vnode) {
+        const {actions} = vnode.attrs
+        return [
+            vnode.children,
+            actions.length > 0 ? m('.action-menu', [
+                m(BorderlessButton, {
+                    img: paths.actionsButton,
+                    onclick: e => {
+                        this.showList = !this.showList
+                    }
+                }),
+                this.showList ? m('.actions-list', {
+                    oncreate: () => {
+                        this.outsideMouseDownHandler = e => {
+                            if (!vnode.dom.contains(e.target)) {
+                                this.showList = false
+                                m.redraw()
+                            }
+                        }
+                        document.addEventListener('mousedown', this.outsideMouseDownHandler)
+                    },
+                    onremove: () => {
+                        document.removeEventListener('mousedown', this.outsideMouseDownHandler)
+                        delete this.outsideMouseDownHandler
+                    },
+                }, actions.map(a => m(ActionMenuRow, {
+                    ...a,
+                    onclick: e => {
+                        this.showList = false
+                        if (a.onclick) {
+                            a.onclick(e)
+                        }
+                    },
+                }))) : null,
+            ]) : null,
+        ]
+    },
+})
+
+
+export const ActionMenuRow = component('.action-menu-row', {
+    css: {
+        '': `
+            cursor: pointer;
+            padding: 1em;
+            border-bottom: 1px solid ${colours.actionRowBorder};
+        `,
+        ':hover': `
+            background-color: ${colours.actionRowHover}
+        `,
+    },
+    view(vnode) {
+        const {text, onclick} = vnode.attrs
+        return {
+            onclick,
+            children: [text],
+        }
+    },
+})
