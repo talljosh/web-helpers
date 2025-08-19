@@ -53,16 +53,37 @@ const HeaderBar = {
 
 
 const MobileHeaderBar = component('.m-header-bar', {
+    css: `
+        background-color: ${colours.headerBackground || colours.background};
+        padding: 0 .5rem;
+        gap: .5rem;
+        flex-direction: row;
+        min-height: 3rem;
+        box-shadow: 0 .2rem .2rem #aaa;
+        z-index: 1;
+        display: none;
+    `,
+    mobileCss: 'display: flex',
+    view(vnode) {
+        const {
+            pageActions,
+            appActions,
+        } = vnode.attrs
+        return m(ItemWithActions, {
+            actions: Array.prototype.concat(appActions, pageActions).filter(a => !a.desktopOnly),
+        }, m(MobileHeaderBarInner, {...vnode.attrs}))
+    },
+})
+
+
+const MobileHeaderBarInner = component('.m-header-bar-inner', {
     css: {
         '': `
             background-color: ${colours.headerBackground || colours.background};
-            padding: 0 .5rem;
-            gap: .5rem;
+            display: flex;
             flex-direction: row;
-            min-height: 3rem;
-            box-shadow: 0 .2rem .2rem #aaa;
-            z-index: 1;
-            display: none;
+            gap: .5rem;
+            height: 100%;
         `,
         ' span.site-title': `
             flex-basis: 5em;
@@ -73,7 +94,6 @@ const MobileHeaderBar = component('.m-header-bar', {
             font-size: 1.25rem;
         `,
     },
-    mobileCss: 'display: flex',
     view(vnode) {
         const {title, heading, menuToggleCallback, pageButtons, appButtons} = vnode.attrs
         return [
@@ -82,21 +102,39 @@ const MobileHeaderBar = component('.m-header-bar', {
                 onclick: () => {menuToggleCallback(true)},
             }) : null,
             m('span.site-title', heading || title),
-            pageButtons.map(b => m(Button, b)),
-            appButtons.map(b => m(Button, b)),
+            pageButtons.filter(b => !b.desktopOnly).map(b => m(Button, b)),
+            appButtons.filter(b => !b.desktopOnly).map(b => m(Button, b)),
         ]
     },
 })
 
 
 const DesktopHeaderBar = component('.header-bar', {
+    css: `
+    background-color: ${colours.headerBackground || colours.background};
+        padding: 0 .5rem;
+        display: flex;
+        flex-direction: row;
+        min-height: 3rem;
+        z-index: 2;
+    `,
+    mobileCss: 'display: none',
+    view(vnode) {
+        const {appActions} = vnode.attrs
+        return m(ItemWithActions, {
+            actions: appActions.filter(b => !b.mobileOnly),
+        }, m(DesktopHeaderBarInner, {...vnode.attrs}))
+    },
+})
+
+
+const DesktopHeaderBarInner = component('.header-bar-inner', {
     css: {
         '': `
             background-color: ${colours.headerBackground || colours.background};
-            padding: 0 .5rem;
             display: flex;
             flex-direction: row;
-            min-height: 3rem;
+            height: 100%;
         `,
         ' span.site-title': `
             flex-basis: 5em;
@@ -112,12 +150,12 @@ const DesktopHeaderBar = component('.header-bar', {
     },
     mobileCss: 'display: none',
     view(vnode) {
-        const {title, appButtons = []} = vnode.attrs
+        const {title, appButtons} = vnode.attrs
         return [
             m('span.site-title', [
                 m('a.site-title', {href: m.route.prefix + '/'}, title),
             ]),
-            appButtons.map(b => m(Button, b)),
+            appButtons.filter(b => !b.mobileOnly).map(b => m(Button, b)),
         ]
     },
 })
@@ -148,6 +186,8 @@ export const App = component('.app', {
             tabs = [],
             appButtons = [],
             pageButtons = [],
+            appActions = [],
+            pageActions = [],
             maxMobileTabs = 4,
             contentArgs = {},
         } = vnode.attrs
@@ -159,12 +199,19 @@ export const App = component('.app', {
                     title: title || 'Untitled Site',
                     heading,
                     menuToggleCallback: showMobileSideTabs ? (v) => {this.sidebarOpen = v} : null,
-                    appButtons,
-                    pageButtons,
+                    appButtons: appButtons.filter(b => b),
+                    pageButtons: pageButtons.filter(b => b),
+                    appActions,
+                    pageActions,
                 }),
                 m(DesktopNavTabs, {tabs}),
                 showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,
-                m(MainContent, {heading, pageButtons, ...contentArgs}, vnode.children),
+                m(MainContent, {
+                    heading,
+                    desktopPageButtons: pageButtons.filter(b => !b.mobileOnly),
+                    desktopPageActions: pageActions.filter(a => !a.mobileOnly),
+                    ...contentArgs,
+                }, vnode.children),
             ]),
             showMobileSideTabs ? m(MobileOnly, [
                 this.sidebarOpen ? m(Barrier, {
@@ -290,9 +337,11 @@ const MainContent = component('.main-content', {
         `,
     },
     view(vnode) {
-        const {heading, pageButtons, ...args} = vnode.attrs
+        const {heading, desktopPageButtons, desktopPageActions, ...args} = vnode.attrs
         return m('.inner', {...args}, [
-            heading || pageButtons.length ? m(DesktopPageHeading, {heading, pageButtons}): null,
+            heading || desktopPageButtons.length || desktopPageActions.length ?
+                m(DesktopPageHeading, {heading, desktopPageActions, desktopPageButtons})
+            : null,
             ...vnode.children,
         ])
     }
@@ -300,6 +349,21 @@ const MainContent = component('.main-content', {
 
 
 const DesktopPageHeading = component('.page-heading', {
+    css: `
+        display: flex;
+        flex-direction: row;
+    `,
+    mobileCss: 'display: none',
+    view(vnode) {
+        const {desktopPageActions} = vnode.attrs
+        return m(ItemWithActions, {
+            actions: desktopPageActions,
+        }, m(DesktopPageHeadingInner, vnode.attrs))
+    },
+})
+
+
+const DesktopPageHeadingInner = component('.page-heading-inner', {
     css: {
         '': `
             display: flex;
@@ -315,12 +379,11 @@ const DesktopPageHeading = component('.page-heading', {
             margin: .2em .2em .2em 0;
         `,
     },
-    mobileCss: 'display: none',
     view(vnode) {
-        const {heading, pageButtons = []} = vnode.attrs
+        const {heading, desktopPageButtons} = vnode.attrs
         return [
             m('span.heading', heading),
-            pageButtons.map(b => m(Button, b)),
+            desktopPageButtons.map(b => m(Button, b)),
         ]
     },
 })
@@ -690,8 +753,10 @@ export const ItemWithActions = component('.item-with-actions', {
             position: relative;
             flex-direction: row;
             justify-content: space-between;
-            align-items: baseline;
             gap: 1rem;
+            width: 100%;
+        `,
+        ' .children': `
             width: 100%;
         `,
         ' .actions-list': `
@@ -711,7 +776,7 @@ export const ItemWithActions = component('.item-with-actions', {
     view(vnode) {
         const {actions} = vnode.attrs
         return [
-            vnode.children,
+            m('.children', vnode.children),
             actions.length > 0 ? m('.action-menu', [
                 m(BorderlessButton, {
                     img: paths.actionsButton,
@@ -733,7 +798,7 @@ export const ItemWithActions = component('.item-with-actions', {
                         document.removeEventListener('mousedown', this.outsideMouseDownHandler)
                         delete this.outsideMouseDownHandler
                     },
-                }, actions.map(a => m(ActionMenuRow, {
+                }, actions.filter(a => a).map(a => m(ActionMenuRow, {
                     ...a,
                     onclick: e => {
                         this.showList = false
