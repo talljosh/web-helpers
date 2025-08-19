@@ -95,11 +95,15 @@ const MobileHeaderBarInner = component('.m-header-bar-inner', {
         `,
     },
     view(vnode) {
-        const {title, heading, menuToggleCallback, pageButtons, appButtons} = vnode.attrs
+        const {title, heading, menuToggleCallback, backButtonPath, pageButtons, appButtons} = vnode.attrs
         return [
             menuToggleCallback ? m(BorderlessButton, {
                 img: paths.menuButton,
                 onclick: () => {menuToggleCallback(true)},
+            }) : null,
+            backButtonPath ? m(BorderlessButton, {
+                img: paths.backButton,
+                onclick: () => {m.route.set(backButtonPath)},
             }) : null,
             m('span.site-title', heading || title),
             pageButtons.filter(b => !b.desktopOnly).map(b => m(Button, b)),
@@ -184,6 +188,7 @@ export const App = component('.app', {
             title,
             heading,
             tabs = [],
+            backButtonPath = null,
             appButtons = [],
             pageButtons = [],
             appActions = [],
@@ -203,6 +208,7 @@ export const App = component('.app', {
                     pageButtons: pageButtons.filter(b => b),
                     appActions,
                     pageActions,
+                    backButtonPath,
                 }),
                 m(DesktopNavTabs, {tabs}),
                 showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,

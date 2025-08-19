@@ -43,9 +43,16 @@ export const colours = {
     touchListItemHover: '#ddd',
     touchListInsertLine: 'blue',
     touchListReorderLine: 'red',
+
+    actionListBorder: '#aaa',
+    actionListShadow: '#aaa',
+    actionRowHover: '#def',
+    actionRowBorder: '#ddd',
 }
 
 export const paths = {
     menuButton: 'assets/menu.svg',
+    backButton: 'assets/back.svg',
+    actionsButton: 'assets/actions.svg',
     dragHandle: 'assets/drag-handle.svg',
 }

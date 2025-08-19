@@ -1,0 +1,18 @@
+actions.svg
+    URL: https://www.svgrepo.com/svg/489514/menu-kebab-vertical
+    COLLECTION: Icona Moon Bold UI Icons
+    LICENSE: PD License
+    AUTHOR: Dariush Habibpour
+
+back.svg
+    Modified by J. D. Bartlett, from:
+    URL: https://www.svgrepo.com/svg/489365/arrow-left-1
+    COLLECTION: Icona Moon Bold UI Icons
+    LICENSE: PD License
+    AUTHOR: Dariush Habibpour
+
+drag-handle.svg
+    URL: https://www.svgrepo.com/svg/488906/drag-handle-vertical-1
+    COLLECTION: Iconcino Interface Icons
+    LICENSE: PD License
+    AUTHOR: Gabriele Malaspina
