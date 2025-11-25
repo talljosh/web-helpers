@@ -43,7 +43,7 @@ const existingComponents = {}
  * details: an object whose contents will be passed on as attrs to Mithril's
  *      m() function, with the following modifications:
  *
- * details.css (optional: if this is a string, it will be added as CSS for this
+ * details.css (optional): if this is a string, it will be added as CSS for this
  *      component's selector. If it is an object, each entry in the object will
  *      be added as CSS. E.g.,
  *          const MyLink = component('a.my-link', {
@@ -68,7 +68,7 @@ const existingComponents = {}
  *      will be passed from the caller on to the m() function.
  *
  * details.removeIfEmpty (optional): if true, this component will not render
- *      at all if it has not children.
+ *      at all if it has no children.
  */
 export function component(arg1, arg2, arg3) {
     let base = null, selector, details, extensionClass = null
