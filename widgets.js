@@ -95,15 +95,22 @@ const MobileHeaderBarInner = component('.m-header-bar-inner', {
         `,
     },
     view(vnode) {
-        const {title, heading, menuToggleCallback, backButtonPath, pageButtons, appButtons} = vnode.attrs
+        const {
+            title,
+            heading,
+            menuToggleCallback,
+            pageButtons,
+            appButtons,
+            backLink,
+        } = vnode.attrs
         return [
             menuToggleCallback ? m(BorderlessButton, {
                 img: paths.menuButton,
                 onclick: () => {menuToggleCallback(true)},
             }) : null,
-            backButtonPath ? m(BorderlessButton, {
+            backLink ? m(BorderlessButton, {
                 img: paths.backButton,
-                onclick: () => {m.route.set(backButtonPath)},
+                onclick: () => {m.route.set(backLink.path, backLink.params)},
             }) : null,
             m('span.site-title', heading || title),
             pageButtons.filter(b => !b.desktopOnly).map(b => m(Button, b)),
@@ -187,6 +194,7 @@ export const App = component('.app', {
         const {
             title,
             heading,
+            breadcrumbs,
             tabs = [],
             backButtonPath = null,
             appButtons = [],
@@ -208,7 +216,7 @@ export const App = component('.app', {
                     pageButtons: pageButtons.filter(b => b),
                     appActions,
                     pageActions,
-                    backButtonPath,
+                    backLink: backButtonPath ? {path: backButtonPath} : breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : null,
                 }),
                 m(DesktopNavTabs, {tabs}),
                 showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,
@@ -216,6 +224,7 @@ export const App = component('.app', {
                     heading,
                     desktopPageButtons: pageButtons.filter(b => !b.mobileOnly),
                     desktopPageActions: pageActions.filter(a => !a.mobileOnly),
+                    breadcrumbs,
                     ...contentArgs,
                 }, vnode.children),
             ]),
@@ -343,14 +352,33 @@ const MainContent = component('.main-content', {
         `,
     },
     view(vnode) {
-        const {heading, desktopPageButtons, desktopPageActions, ...args} = vnode.attrs
+        const {heading, desktopPageButtons, desktopPageActions, breadcrumbs, ...args} = vnode.attrs
         return m('.inner', {...args}, [
+            breadcrumbs ? m(DesktopBreadcrumbs, {breadcrumbs}) : null,
             heading || desktopPageButtons.length || desktopPageActions.length ?
                 m(DesktopPageHeading, {heading, desktopPageActions, desktopPageButtons})
             : null,
             ...vnode.children,
         ])
     }
+})
+
+
+const DesktopBreadcrumbs = component('.breadcrumbs', {
+    css: {
+
+    },
+    mobileCss: 'display: none',
+    view(vnode) {
+        const {breadcrumbs} = vnode.attrs
+        return breadcrumbs.map(b => [
+            m(m.route.Link, {
+                href: b.path,
+                params: b.params,
+            }, b.heading),
+            ' >',
+        ])
+    },
 })
 
 
