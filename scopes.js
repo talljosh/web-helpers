@@ -251,10 +251,10 @@ class Scope {
         }
     }
     $haltOperations() {
-        this.abortController.abort()
         for (const child of this.children) {
             child.$haltOperations()
         }
+        this.abortController.abort()
     }
     _hasRunningChildren() {
         return this.children.some(child => !child.closed && (child.forOperation || child._hasRunningChildren()))
