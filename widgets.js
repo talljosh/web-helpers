@@ -330,6 +330,7 @@ const MainContent = component('.main-content', {
             flex-grow: 1;
             position: relative;
             display: flex;
+            min-height: 0;
         `,
         ' .inner': `
             box-sizing: border-box;
