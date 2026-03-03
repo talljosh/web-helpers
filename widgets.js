@@ -218,12 +218,12 @@ export const App = component('.app', {
                     pageActions,
                     backLink: backButtonPath ? {path: backButtonPath} : breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : null,
                 }),
-                m(DesktopNavTabs, {tabs}),
-                showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs}) : null,
+                m(DesktopNavTabs, {tabs, breadcrumbs}),
+                showMobileBottomTabs ? m(NavTabsWithBottomBarOnMobile, {tabs, breadcrumbs}) : null,
                 m(MainContent, {
                     heading,
-                    desktopPageButtons: pageButtons.filter(b => !b.mobileOnly),
-                    desktopPageActions: pageActions.filter(a => !a.mobileOnly),
+                    desktopPageButtons: pageButtons.filter(b => b && !b.mobileOnly),
+                    desktopPageActions: pageActions.filter(a => a && !a.mobileOnly),
                     breadcrumbs,
                     ...contentArgs,
                 }, vnode.children),
@@ -238,6 +238,7 @@ export const App = component('.app', {
                     appTitle: title,
                     open: this.sidebarOpen,
                     tabs,
+                    breadcrumbs,
                     closeSidebar: () => {this.sidebarOpen = false},
                 }),
             ]) : null,
@@ -436,10 +437,10 @@ const DesktopNavTabs = component('.nav-tabs-desktop', {
     `,
     mobileCss: 'display: none;',
     view(vnode) {
-        const {tabs, style} = vnode.attrs
+        const {tabs, breadcrumbs, style} = vnode.attrs
         return {
             style: style,
-            children: tabs.map(args => m(NavTab, args)),
+            children: tabs.map(args => m(NavTab, {breadcrumbs, ...args})),
         }
     },
 })
@@ -462,9 +463,9 @@ const NavTabsWithBottomBarOnMobile = component('.nav-tab-mbb', {
         justify-content: space-around;
     `,
     view(vnode) {
-        const {tabs} = vnode.attrs
+        const {tabs, breadcrumbs} = vnode.attrs
         return {
-            children: tabs.map(args => m(BottomNavTab, args)),
+            children: tabs.map(args => m(BottomNavTab, {breadcrumbs, ...args})),
         }
     },
 })
@@ -501,14 +502,14 @@ const NavTabSidebar = component('.nav-tabs-msb', {
         this.open = false
     },
     view(vnode) {
-        const {open, tabs, closeSidebar, appTitle} = vnode.attrs
+        const {breadcrumbs, open, tabs, closeSidebar, appTitle} = vnode.attrs
         return {
             style: {
                 transform: open ? 'none' : 'translateX(-100%)',
             },
             children: [
                 m('.app-title', appTitle),
-                m('.tabs', tabs.map(args => m(SideNavTab, {...args, onclick: closeSidebar}))),
+                m('.tabs', tabs.map(args => m(SideNavTab, {breadcrumbs, ...args, onclick: closeSidebar}))),
             ]
         }
     },
@@ -559,9 +560,9 @@ const NavTab = component('a.nav-tab', {
         `,
     },
     view(vnode) {
-        const {path, caption, icon, prefix, onclick} = vnode.attrs
+        const {breadcrumbs, path, caption, icon, prefix, onclick} = vnode.attrs
         const currentPath = location.hash.slice(2).split('?', 1)[0]
-        const selected = currentPath === path || currentPath.startsWith(prefix)
+        const selected = currentPath === path || currentPath.startsWith(prefix) || (path && breadcrumbs?.[0].path === path)
         return {
             class: combineClasses(vnode.attrs.class, selected ? 'selected' : null),
             href: m.route.prefix + path,
