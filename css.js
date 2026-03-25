@@ -27,15 +27,15 @@ document.adoptedStyleSheets.push(printCss)
 
 
 export function addCssRule(rule) {
-    css.insertRule(rule)
+    css.insertRule(rule, css.cssRules.length)
 }
 
 export function addMobileCssRule(rule) {
-    mobileCss.insertRule(rule)
+    mobileCss.insertRule(rule, mobileCss.cssRules.length)
 }
 
 export function addPrintCssRule(rule) {
-    printCss.insertRule(rule)
+    printCss.insertRule(rule, printCss.cssRules.length)
 }
 
 export function addCssRules(selector, standardRules, mobileRules, printRules) {
@@ -48,12 +48,71 @@ export function addCssRules(selector, standardRules, mobileRules, printRules) {
 function addRules(selector, collection, rules) {
     switch (typeof rules) {
         case 'string':
-            collection.insertRule(`${selector} { ${rules} }`)
+            collection.insertRule(`${selector} { ${rules} }`, collection.cssRules.length)
             break
         case 'object':
             for (const extra in rules) {
-                collection.insertRule(`${selector}${extra} { ${rules[extra]} }`)
+                collection.insertRule(`${selector}${extra} { ${rules[extra]} }`, collection.cssRules.length)
             }
             break
+    }
+}
+
+
+const usedClassNames = {}
+
+
+export function sanitiseClassName(str) {
+    // CSS class names must start with a letter, underscore, or hyphen (not followed by a digit)
+    // and can contain letters, digits, hyphens, and underscores
+
+    // Replace invalid characters with empty string
+    let sanitized = str.replace(/[^a-zA-Z0-9_-]/g, '')
+
+    // Ensure it starts with a valid character (letter, underscore, or non-digit-following hyphen)
+    if (sanitized && /^[0-9-]/.test(sanitized)) {
+        sanitized = '_' + sanitized
+    }
+
+    return sanitized || '_'
+}
+
+
+const alphaNum = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+
+
+function getUniqueClassName(className) {
+    let candidate = sanitiseClassName(className)
+    if (usedClassNames[candidate]) {
+        candidate = `${className}-`
+        do {
+            candidate += alphaNum[Math.floor(Math.random() * alphaNum.length)]
+        } while (usedClassNames[candidate])
+    }
+    usedClassNames[candidate] = true
+    return candidate
+}
+
+
+export class CssClass {
+    _registered = false
+
+    constructor({className, css = {}, mobileCss = {}, printCss = {}}) {
+        this.className = className
+        this.css = css
+        this.printCss = printCss
+        this.mobileCss = mobileCss
+    }
+    _ensureRegistered() {
+        if (this._registered) {
+            return
+        }
+        this._registered = true
+        this.className = getUniqueClassName(this.className)
+        addCssRules(`.${this.className}`, this.css, this.mobileCss, this.printCss)
+    }
+    use() {
+        this._ensureRegistered()
+        return this.className
     }
 }

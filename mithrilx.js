@@ -16,9 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { addCssRules } from "./css.js"
-
-const existingComponents = {}
+import { CssClass } from "./css.js"
 
 
 /* component([base], selector, details): defines a mithril component
@@ -70,46 +68,52 @@ const existingComponents = {}
  * details.removeIfEmpty (optional): if true, this component will not render
  *      at all if it has no children.
  */
-export function component(arg1, arg2, arg3) {
-    let base = null, selector, details, extensionClass = null
-    let result
-    if (typeof arg1 === 'string') {
-        selector = arg1
-        details = arg2 || {}
-        result = {}
+export function component(...args) {
+    // Check whether optional `base` argument is present`
+    let base = null, selector, details
+    if (typeof args[0] === 'string') {
+        ;[selector, details = {}] = args
     } else {
-        if (arg2[0] !== '.') {
+        ;[base, selector, details = {}] = args
+    }
+
+    // Split selector into elementType and class name
+    const dotIndex = selector.indexOf('.')
+    if (dotIndex === -1) {
+        throw new Error('Component selector must contain a "."')
+    }
+    const elementType = selector.slice(0, dotIndex)
+    const className = selector.slice(dotIndex + 1)
+    if (className.indexOf('.') !== -1) {
+        throw new Error('Component selector must only contain one "."')
+    }
+
+    // Create component object
+    let result, m_selector
+    if (!base) {
+        result = {}
+        m_selector = elementType || 'div'
+    } else {
+        if (elementType) {
             throw new Error('Components extending a base must have a selector that begins with "."')
         }
-        extensionClass = arg2.slice(1)
-        base = arg1
-        selector = `${base.selector}.${extensionClass}`
-        details = arg3 || {}
+        m_selector = base
         result = Object.create(base)
     }
 
-    // Extract and apply CSS rules
+    // Extract CSS rules and apply other attributes
     const { css, mobileCss, printCss, removeIfEmpty, ...otherAttrs } = details
     Object.assign(result, otherAttrs)
-    addCssRules(selector, css, mobileCss, printCss)
-
-    // Ensure we don't accidentally use the same class name twice
-    if (existingComponents[selector]) {
-        throw new Error(`Component ${selector} is already defined elsewhere`)
-    }
-    existingComponents[selector] = true
-
-    // Store selector for use when extending this component
-    result.selector = selector
+    const cssClass = new CssClass({className, css, mobileCss, printCss})
 
     // Define view function
-    result.view = buildViewFunction(otherAttrs.view, base || selector, extensionClass, removeIfEmpty)
+    result.view = buildViewFunction(otherAttrs.view, m_selector, cssClass.use(), removeIfEmpty)
 
     return result
 }
 
 
-function buildViewFunction(viewFunction, selector, extensionClass, removeIfEmpty) {
+function buildViewFunction(viewFunction, m_selector, cssClass, removeIfEmpty) {
     return function viewWrapper(vnode) {
         let m_attrs, m_children
         if (!viewFunction) {
@@ -137,10 +141,10 @@ function buildViewFunction(viewFunction, selector, extensionClass, removeIfEmpty
         if (vnode.attrs?.class && m_attrs.class === undefined) {
             m_attrs.class = vnode.attrs.class
         }
-        if (extensionClass) {
-            m_attrs.class = m_attrs.class ? `${m_attrs.class} ${extensionClass}` : extensionClass
+        if (cssClass) {
+            m_attrs.class = m_attrs.class ? `${m_attrs.class} ${cssClass}` : cssClass
         }
-        return m(selector, m_attrs, m_children)
+        return m(m_selector, m_attrs, m_children)
     }
 }
 
