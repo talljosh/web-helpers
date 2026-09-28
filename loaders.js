@@ -19,6 +19,13 @@
 import {font as fontDb, colours as colourDb, paths as pathDb} from "./style.js"
 import {addCssRule} from "./css.js";
 
+const fileExtensionRegex = /(?:\.([^.]+))?$/
+
+const extensionToTypeMap = {
+    'png': 'image/png',
+    'svg': 'image/svg+xml',
+}
+
 
 export async function load({
     favicon,
@@ -35,7 +42,9 @@ export async function load({
     Object.assign(pathDb, paths)
 
     if (favicon) {
-        addLink({rel: 'icon', href: 'assets/favicon.svg', type: 'image/svg+xml'})
+        const extension = (fileExtensionRegex.exec(favicon)[1] || '').toLowerCase()
+        const imageType = extensionToTypeMap[extension] || extensionToTypeMap.png
+        addLink({rel: 'icon', href: favicon, type: imageType})
     }
 
     // Start loading web fonts
