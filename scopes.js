@@ -51,6 +51,8 @@
  * - `scope.fetch(url, options)`: A wrapper around `fetch()` that automatically aborts the request
  *      if the scope is closed.
  * - `scope.sleep(duration)`: sleeps for the given duration unless the scope is closed.
+ * - `scope.webSocket()`: creates a new `ScopedWebSocket` with `connect()`, `close()`, `send()` and
+ *      `receive()` methods.
  *
  *
  * @module scopes
@@ -251,10 +253,10 @@ class Scope {
         }
     }
     $haltOperations() {
+        this.abortController.abort()
         for (const child of this.children) {
             child.$haltOperations()
         }
-        this.abortController.abort()
     }
     _hasRunningChildren() {
         return this.children.some(child => !child.closed && (child.forOperation || child._hasRunningChildren()))
@@ -279,6 +281,10 @@ class Scope {
             throw new AbortingError('Scope already closed')
         }
         return result
+    }
+
+    webSocket() {
+        return new ScopedWebSocket(this)
     }
 
     sleep(duration) {
@@ -309,6 +315,133 @@ class Scope {
         }
     }
 }
+
+
+class ScopedWebSocket {
+    constructor(parentScope) {
+        this.scope = parentScope.newScope()
+        this.ws = null
+        this.eventQueue = []
+        this.readerQueue = []
+    }
+    connect(url, protocols) {
+        if (this.ws) {
+            throw new Error('connect() already called')
+        }
+        return this.scope.spawn(async (s) => {
+            this.ws = new WebSocket(url, protocols)
+
+            // Set up abort handler before connection completes
+            let openFailedCallback = null
+            const abortHandler = () => {
+                if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
+                    this.ws.close()
+                }
+                if (openFailedCallback) {
+                    // Cause an abort() during the initial connection phase to
+                    // throw an exception, this aborting the operation.
+                    openFailedCallback(new AbortingError('Aborted during websocket open'))
+                }
+                // If there is an error in the queue when aborting, log it
+                const error = this.eventQueue.find(item => item.type === 'error')
+                if (error) {
+                    console.error(error.error)
+                }
+            }
+            this.scope.abortSignal.addEventListener('abort', abortHandler)
+
+            // Set up event listeners
+            this.ws.addEventListener('error', (error) => {
+                const wsError = error instanceof Error ? error : new Error('Websocket error')
+                wsError.cause = error
+                if (openFailedCallback) {
+                    openFailedCallback(wsError)
+                } else if (this.readerQueue.length) {
+                    while (this.readerQueue.length) {
+                        this.readerQueue.shift().reject(wsError)
+                    }
+                } else {
+                    this.eventQueue.push({type: 'error', error: wsError})
+                }
+            })
+            this.ws.addEventListener('message', (event) => {
+                if (this.readerQueue.length) {
+                    this.readerQueue.shift().resolve(event.data)
+                } else {
+                    this.eventQueue.push({type: 'message', data: event.data})
+                }
+            })
+            this.ws.addEventListener('close', () => {
+                if (openFailedCallback) {
+                    openFailedCallback(new Error('websocket closed'))
+                }
+                if (this.readerQueue.length) {
+                    while (this.readerQueue.length) {
+                        this.readerQueue.shift().resolve(null)
+                    }
+                } else {
+                    this.eventQueue.push({type: 'close'})
+                }
+            })
+
+            // Wait for connection to open
+            await new Promise((resolve, reject) => {
+                openFailedCallback = reject
+                this.ws.addEventListener('open', () => {
+                    openFailedCallback = null
+                    resolve()
+                })
+            })
+        })
+    }
+
+    close() {
+        this.scope.close()
+    }
+
+    send(message) {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(message)
+        } else {
+            throw new Error('WebSocket is not open')
+        }
+    }
+
+    receive() { return this.scope.spawn(async (s) => {
+        if (!this.ws) {
+            throw new Error('WebSocket not initialized')
+        }
+
+        // Check queue first
+        if (this.eventQueue.length > 0) {
+            const item = this.eventQueue.shift()
+            if (item.type === 'message') {
+                return item.data
+            } else if (item.type === 'error') {
+                throw item.error
+            } else if (item.type === 'close') {
+                return null
+            }
+        }
+
+        if (this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
+            return null
+        }
+
+        return await new Promise((resolve, reject) => {
+            const reader = {resolve, reject}
+            s.abortSignal.addEventListener('abort', () => {
+                const index = this.readerQueue.indexOf(reader)
+                if (index !== -1) {
+                    this.readerQueue.splice(index, 1)
+                }
+                reject(new AbortingError('Aborted'))
+            }, {once: true})
+            this.readerQueue.push(reader)
+        })
+    })}
+}
+
 
 
 /**
