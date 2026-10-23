@@ -42,6 +42,20 @@ export const Spinner = component('.spinner', {
 })
 
 
+export const Spinner1Em = component('.spinner-1em', {
+    css: `
+        margin: 0;
+        width: 1em;
+        height: 1em;
+        display: inline-block;
+        border: 3px solid rgba(255, 255, 255, .3);
+        border-radius: 50%;
+        border-top-color: #359;
+        animation: spin 1s ease-in-out infinite;
+    `,
+})
+
+
 const HeaderBar = {
     view(vnode) {
         return [
