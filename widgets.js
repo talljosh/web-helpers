@@ -665,15 +665,24 @@ export const Button = component('span.button-border', {
         ' .large-screen-only': 'display: none',
     },
 
-    view: (vnode) => {
+    view(vnode) {
         const {disabled, onclick, text, style, img, neverCollapse, ...attrs} = vnode.attrs
         return {
             class: combineClasses(vnode.attrs.class, disabled ? 'disabled' : 'enabled'),
-            onclick: disabled ? undefined : onclick,
+            onclick: disabled ? undefined : async () => {
+                this.running = true
+                try {
+                    await onclick.apply(null, arguments)
+                } finally {
+                    this.running = false
+                }
+            },
             alt: text,
             title: text,
             style: style,
-            children: [
+            children: this.running ?
+                m(Spinner1Em)
+            : [
                 ...buildImages(img),
                 text ? m('span', {class: !neverCollapse ? 'large-screen-only' : undefined}, [
                     ' ',
