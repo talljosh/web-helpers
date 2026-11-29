@@ -18,6 +18,8 @@
 
 import { CssClass } from "./css.js"
 
+const LIFECYCLE_HOOKS = ['oninit', 'oncreate', 'onbeforeupdate', 'onupdate', 'onbeforeremove', 'onremove']
+
 
 /* component([base], selector, details): defines a mithril component
  *
@@ -101,6 +103,13 @@ export function component(...args) {
         result = Object.create(base)
     }
 
+    // Ensure that inherited lifecycle methods are not run twice
+    for (const name of LIFECYCLE_HOOKS) {
+        if (!Object.hasOwn(details, name)) {
+            result[name] = undefined
+        }
+    }
+
     // Extract CSS rules and apply other attributes
     const { css, mobileCss, printCss, removeIfEmpty, ...otherAttrs } = details
     Object.assign(result, otherAttrs)
@@ -117,7 +126,7 @@ function buildViewFunction(viewFunction, m_selector, cssClass, removeIfEmpty) {
     return function viewWrapper(vnode) {
         let m_attrs, m_children
         if (!viewFunction) {
-            m_attrs = vnode.attrs
+            m_attrs = {...vnode.attrs}
             m_children = vnode.children
         } else {
             const returnValue = viewFunction.call(vnode.state, vnode)
@@ -133,6 +142,7 @@ function buildViewFunction(viewFunction, m_selector, cssClass, removeIfEmpty) {
                 m_children = children === undefined ? vnode.children : children
             }
         }
+        m_attrs = withoutForwardedHooks(m_attrs, vnode.attrs)
 
         if (removeIfEmpty && (!m_children || Array.isArray(m_children) && m_children.length === 0)) {
             return null
@@ -146,6 +156,20 @@ function buildViewFunction(viewFunction, m_selector, cssClass, removeIfEmpty) {
         }
         return m(m_selector, m_attrs, m_children)
     }
+}
+
+
+function withoutForwardedHooks(attrs, original) {
+    // Remove lifecycle hooks if they're forwarded blindly from the original
+    // so that they don't get called twice.
+    let copy = null
+    for (const name of LIFECYCLE_HOOKS) {
+        if (attrs[name] !== undefined && attrs[name] === original?.[name]) {
+            copy ??= {...attrs}
+            delete copy[name]
+        }
+    }
+    return copy ?? attrs
 }
 
 

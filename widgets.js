@@ -666,19 +666,20 @@ export const Button = component('span.button-border', {
     },
 
     view(vnode) {
-        const {disabled, onclick, text, style, img, neverCollapse, ...attrs} = vnode.attrs
+        const {disabled, onclick, text, style, img, neverCollapse, class: attrClass, ...attrs} = vnode.attrs
         return {
-            class: combineClasses(vnode.attrs.class, disabled ? 'disabled' : 'enabled'),
-            onclick: disabled ? undefined : async () => {
+            alt: text,
+            title: text,
+            ...attrs,
+            class: combineClasses(attrClass, disabled ? 'disabled' : 'enabled'),
+            onclick: disabled ? undefined : async (e) => {
                 this.running = true
                 try {
-                    await onclick.apply(null, arguments)
+                    await onclick?.(e)
                 } finally {
                     this.running = false
                 }
             },
-            alt: text,
-            title: text,
             style: style,
             children: this.running ?
                 m(Spinner1Em)
@@ -690,7 +691,6 @@ export const Button = component('span.button-border', {
                     ...vnode.children,
                 ]) : null,
             ],
-            ...attrs,
         }
     },
 })

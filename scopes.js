@@ -96,9 +96,15 @@ class Operation {
         this.parentScope = parentScope
         this.scope = new Scope(parentScope, true)
 
-        const thenable = operation(this.scope, ...args)
-        if (!thenable || !(thenable.then instanceof Function)) {
-            throw new Error('Expected an async function, got: ' + operation)
+        let thenable
+        try {
+            thenable = operation(this.scope, ...args)
+            if (!thenable || !(thenable.then instanceof Function)) {
+                throw new Error('Expected an async function, got: ' + operation)
+            }
+        } catch (e) {
+            this.scope.close()
+            throw e
         }
 
         let returnToCaller, throwToCaller
@@ -117,6 +123,7 @@ class Operation {
 
             } catch(e) {
                 const operationAborted = e instanceof AbortingError
+                    || (this.scope.closed && e?.name === 'AbortError')
                 if (operationAborted) {
                     // The operation was aborted, but anyone waiting on this
                     // operation needs to be able to distinguish between the
@@ -204,7 +211,7 @@ class Scope {
         }
 
         if (this.closed) {
-            promise.catch(e => { if (!e instanceof BaseAbortError) {
+            promise.catch(e => { if (!(e instanceof BaseAbortError)) {
                 console.warn('Unhandled error in promise:', e)
             }})
             throw new AbortingError('Aborted')
@@ -276,7 +283,10 @@ class Scope {
         if (this.closed) {
             throw new AbortingError('Scope already closed')
         }
-        const result = await fetch(url, {...options, signal: this.abortSignal})
+        const result = await fetch(url, {
+            ...options,
+            signal: AbortSignal.any([options.signal, this.abortSignal].filter(Boolean)),
+        })
         if (this.closed) {
             throw new AbortingError('Scope already closed')
         }
