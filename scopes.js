@@ -285,7 +285,7 @@ class Scope {
         }
         const result = await fetch(url, {
             ...options,
-            signal: AbortSignal.any([options.signal, this.abortSignal].filter(Boolean)),
+            signal: AbortSignal.any([options?.signal, this.abortSignal].filter(Boolean)),
         })
         if (this.closed) {
             throw new AbortingError('Scope already closed')

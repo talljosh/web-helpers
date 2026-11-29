@@ -114,7 +114,7 @@ export const TouchList = component('.touch-list', {
                             const {dropIndex, ...callbackArgs} = dragDetails
                             callbackArgs.toIndex = dropIndex < callbackArgs.fromIndex ? dropIndex : dropIndex - 1
                             callbackArgs.redraw = e.redraw
-                            onreorder(callbackArgs)
+                            onreorder?.(callbackArgs)
                             e.redraw = callbackArgs.redraw
                         } else {
                             e.redraw = false
@@ -279,7 +279,7 @@ const TouchListGap = component('.touch-list-gap', {
             m('.insert-row', m('.insert-link', {
                 onclick: e => {
                     const args = {before, after, index, redraw: e.redraw}
-                    oninsert(args)
+                    oninsert?.(args)
                     e.redraw = args.redraw
                 },
             },[
