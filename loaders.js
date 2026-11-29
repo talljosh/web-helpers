@@ -19,11 +19,29 @@
 import {font as fontDb, colours as colourDb, paths as pathDb} from "./style.js"
 import {addCssRule} from "./css.js";
 
-const fileExtensionRegex = /(?:\.([^.]+))?$/
-
 const extensionToTypeMap = {
     'png': 'image/png',
     'svg': 'image/svg+xml',
+    'ico': 'image/x-icon',
+    'gif': 'image/gif',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'webp': 'image/webp',
+}
+
+
+// Work out an icon's MIME type from its URL. Only the URL's path is considered, so dots in
+// the host name, directory names, query string or fragment can't be mistaken for a file
+// extension. Falls back to PNG if there is no extension or it isn't recognised.
+function iconTypeFromUrl(url) {
+    let pathname
+    try {
+        pathname = new URL(url, document.baseURI).pathname
+    } catch (e) {
+        pathname = ''
+    }
+    const extension = (/\.([A-Za-z0-9]+)$/.exec(pathname)?.[1] || '').toLowerCase()
+    return extensionToTypeMap[extension] || extensionToTypeMap.png
 }
 
 
@@ -32,6 +50,7 @@ export async function load({
     fontCssUrls = [],
     cssUrls = [],
     jsUrls = [],
+    jsOrderMatters = false,
     mainModuleUrl,
     font = {},
     colours = {},
@@ -42,9 +61,7 @@ export async function load({
     Object.assign(pathDb, paths)
 
     if (favicon) {
-        const extension = (fileExtensionRegex.exec(favicon)[1] || '').toLowerCase()
-        const imageType = extensionToTypeMap[extension] || extensionToTypeMap.png
-        addLink({rel: 'icon', href: favicon, type: imageType})
+        addLink({rel: 'icon', href: favicon, type: iconTypeFromUrl(favicon)})
     }
 
     // Start loading web fonts
@@ -58,10 +75,19 @@ export async function load({
         }
     }
 
+    async function loadJsInOrder() {
+        for (const jsUrl of jsUrls) {
+            await runJsScript(jsUrl)
+        }
+    }
+
     // Run JS scripts in parallel with each other and with CSS loading
     await Promise.all([
         loadCssInOrder(),
-        Promise.all(jsUrls.map(runJsScript)),
+        jsOrderMatters ?
+            loadJsInOrder
+        :
+            Promise.all(jsUrls.map(runJsScript)),
     ])
 
     // Wait for 5 more seconds, or until web fonts are completely loaded
@@ -90,7 +116,7 @@ export async function load({
     if (mainModuleUrl) {
         // Import JS dynamically here so it can assume mithril etc. is loaded
         console.log(`Importing ${mainModuleUrl}...`)
-        const js = await import(mainModuleUrl)
+        const js = await import(new URL(mainModuleUrl, document.baseURI).href)
         console.log(`Running main() from ${mainModuleUrl}`)
         await js.main()
     }

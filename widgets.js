@@ -228,8 +228,8 @@ export const App = component('.app', {
                     menuToggleCallback: showMobileSideTabs ? (v) => {this.sidebarOpen = v} : null,
                     appButtons: appButtons.filter(b => b),
                     pageButtons: pageButtons.filter(b => b),
-                    appActions,
-                    pageActions,
+                    appActions: appActions.filter(a => a),
+                    pageActions: pageActions.filter(a => a),
                     backLink: backButtonPath ? {path: backButtonPath} : breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : null,
                 }),
                 m(DesktopNavTabs, {tabs, breadcrumbs}),
@@ -262,6 +262,8 @@ export const App = component('.app', {
 })
 
 
+const toastFadeMs = 500
+
 addCssRule(`@keyframes fadein {
     from { opacity: 0; }
     to   { opacity: 1; }
@@ -290,7 +292,7 @@ const Toasts = component('.toasts', {
             animation: fadein 0.25s;
         `,
         ' .toast.removed': `
-            animation: fadeout 0.5s;
+            animation: fadeout ${toastFadeMs}ms;
         `,
     },
     view() {
@@ -299,7 +301,15 @@ const Toasts = component('.toasts', {
                 key: toast.key,
                 onbeforeremove: (vnode) => {
                     vnode.dom.classList.add('removed')
-                    return new Promise(resolve => vnode.dom.addEventListener('animationend', resolve))
+                    return new Promise(resolve => {
+                        const timer = setTimeout(resolve, toastFadeMs + 250)
+                        const done = () => {
+                            clearTimeout(timer)
+                            resolve()
+                        }
+                        vnode.dom.addEventListener('animationend', done)
+                        vnode.dom.addEventListener('animationcancel', done)
+                    })
                 },
             }, toast.message)
         )
@@ -576,7 +586,7 @@ const NavTab = component('a.nav-tab', {
     view(vnode) {
         const {breadcrumbs, path, caption, icon, prefix, onclick} = vnode.attrs
         const currentPath = location.hash.slice(2).split('?', 1)[0]
-        const selected = currentPath === path || currentPath.startsWith(prefix) || (path && breadcrumbs?.[0].path === path)
+        const selected = currentPath === path || currentPath.startsWith(prefix) || (path && breadcrumbs?.[0]?.path === path)
         return {
             class: combineClasses(vnode.attrs.class, selected ? 'selected' : null),
             href: m.route.prefix + path,
@@ -733,6 +743,7 @@ export const MessageWithButton = component('.message-and-button', {
 export const TriggerWhenVisible = component('.trigger', {
     css: 'min-height: 1px',
     oncreate(vnode) {
+        this.callback = vnode.attrs.callback
         this.io = new IntersectionObserver((entries) => {
             for (const entry of entries) {
                 if (entry.isIntersecting) {
@@ -748,6 +759,9 @@ export const TriggerWhenVisible = component('.trigger', {
     onbeforeremove(vnode) {
         vnode.state.io.disconnect()
         vnode.state.io = undefined
+    },
+    view(vnode) {
+        this.callback = vnode.attrs.callback
     },
 })
 
@@ -769,8 +783,8 @@ export const BuildWhenVisible = {
 
 export const GoogleSignInButton = {
     view(vnode) {
-        const {onerror} = vnode
-        return typeof google === 'undefined' ? [
+        const {onerror} = vnode.attrs
+        return google?.accounts?.id ? [
                 m('script[src=https://accounts.google.com/gsi/client]', {
                     onload: () => m.redraw(),
                     onerror,
@@ -834,9 +848,10 @@ export const ItemWithActions = component('.item-with-actions', {
     },
     view(vnode) {
         const {actions} = vnode.attrs
+        const visibleActions = actions.filter(a => a)
         return [
             m('.children', vnode.children),
-            actions.length > 0 ? m('.action-menu', [
+            visibleActions.length > 0 ? m('.action-menu', [
                 m(BorderlessButton, {
                     img: paths.actionsButton,
                     onclick: e => {
@@ -857,7 +872,7 @@ export const ItemWithActions = component('.item-with-actions', {
                         document.removeEventListener('mousedown', this.outsideMouseDownHandler)
                         delete this.outsideMouseDownHandler
                     },
-                }, actions.filter(a => a).map(a => m(ActionMenuRow, {
+                }, visibleActions.map(a => m(ActionMenuRow, {
                     ...a,
                     onclick: e => {
                         this.showList = false
