@@ -59,7 +59,7 @@ function addRules(selector, collection, rules) {
 }
 
 
-const usedClassNames = {}
+const usedClassNames = new Set()
 
 
 export function sanitiseClassName(str) {
@@ -83,13 +83,13 @@ const alphaNum = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
 
 function getUniqueClassName(className) {
     let candidate = sanitiseClassName(className)
-    if (usedClassNames[candidate]) {
-        candidate = `${className}-`
+    if (usedClassNames.has(candidate)) {
+        candidate += '-'
         do {
             candidate += alphaNum[Math.floor(Math.random() * alphaNum.length)]
-        } while (usedClassNames[candidate])
+        } while (usedClassNames.has(candidate))
     }
-    usedClassNames[candidate] = true
+    usedClassNames.add(candidate)
     return candidate
 }
 

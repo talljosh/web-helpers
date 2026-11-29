@@ -86,7 +86,7 @@ export const TouchList = component('.touch-list', {
         this.domsByKey = new Map(items.map(item => [item[keyName], this.domsByKey.get(item[keyName])]))
 
         return [
-            ...items.entries().map(([index, item]) => [
+            ...items.map((item, index) => [
                 m(TouchListGap, {
                     key: `b${item[keyName]}`,
                     drag: this.drag,
@@ -177,7 +177,7 @@ const TouchListGap = component('.touch-list-gap', {
             position: relative;
             height: 4rem;
             top: -1.25rem;
-            z-order: 1;
+            z-index: 1;
             display: flex;
             align-items: center;
             gap: .5rem;
@@ -203,7 +203,7 @@ const TouchListGap = component('.touch-list-gap', {
         `,
         ':hover .insert-link': `
             opacity: 1;
-            z-order: 1;
+            z-index: 1;
         `,
         ' img.icon': `
             height: 1.5rem;
@@ -281,7 +281,7 @@ const TouchListGap = component('.touch-list-gap', {
                 },
             },[
                 m('.line'),
-                m('img.icon', {src: 'assets/plus-circle.svg'}),
+                m('img.icon', {src: paths.addButton}),
                 m('.not-mobile', addItemText),
                 m('.line'),
             ]))

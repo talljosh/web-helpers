@@ -55,4 +55,5 @@ export const paths = {
     backButton: 'assets/back.svg',
     actionsButton: 'assets/actions.svg',
     dragHandle: 'assets/drag-handle.svg',
+    addButton: 'assets/plus-circle.svg',
 }
