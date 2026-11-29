@@ -127,21 +127,24 @@ export const TouchList = component('.touch-list', {
                         onpointerdown: e => {
                             const dom = self.domsByKey.get(item[keyName])
                             dom.draggable = true
-                            // Allow DragDropTouch to pick this up on touch devices
-                            dom.dispatchEvent(new TouchEvent('touchstart', {
-                                bubbles: true,
-                                touches: [new Touch({
-                                    identifier: 1,
-                                    target: dom,
-                                    clientX: e.clientX,
-                                    clientY: e.clientY,
-                                    screenX: e.screenX,
-                                    screenY: e.screenY,
-                                    pageX: e.pageX,
-                                    pageY: e.pageY,
-                                    force: 1,
-                                })],
-                            }))
+                            // Allow DragDropTouch to pick this up on touch devices. A mouse uses
+                            // native HTML5 drag-and-drop; only touch and pen need the emulation.
+                            if (e.pointerType !== 'mouse' && typeof TouchEvent !== 'undefined') {
+                                dom.dispatchEvent(new TouchEvent('touchstart', {
+                                    bubbles: true,
+                                    touches: [new Touch({
+                                        identifier: 1,
+                                        target: dom,
+                                        clientX: e.clientX,
+                                        clientY: e.clientY,
+                                        screenX: e.screenX,
+                                        screenY: e.screenY,
+                                        pageX: e.pageX,
+                                        pageY: e.pageY,
+                                        force: 1,
+                                    })],
+                                }))
+                            }
                         },
                         onpointerup: e => {
                             self.domsByKey.get(item[keyName]).draggable = false
