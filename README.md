@@ -22,7 +22,6 @@ At present, it contains:
 
 ## Front end async / structured concurrency helpers
 
- - `effective.js`: helpers to work around some perceived shortcomings in [effection.js](https://frontside.com/effection/) (but note that I’ve largely abandoned this in favour of `scopes.js`).
  - `scopes.js`: lightweight structured concurrency to allow async calls to be automatically aborted when a scope is closed
  - `test-scopes.html`: browser-based tests for `scopes.js`.
 

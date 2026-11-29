@@ -128,15 +128,15 @@ class Operation {
                     // The operation was aborted, but anyone waiting on this
                     // operation needs to be able to distinguish between the
                     // caller and child operation aborting.
-                    e = new AbortedError(e.message)
+                    e = new AbortedError(e.message, {cause: e})
                 }
                 if (!this._joined) {
                     // Give the caller 50 ms to attach an error handler before we
                     // log the unhandled error.
-                    this.$pendingError = e
+                    this.$pendingFailure = {error: e}
                     this.$resultPromise = null
                     setTimeout(() => {
-                        if (this.$pendingError && !operationAborted) {
+                        if (this.$pendingFailure && !operationAborted) {
                             console.warn('Unhandled error in operation:', e)
                         }
                     }, 50)
@@ -165,9 +165,9 @@ class Operation {
 
     _join() {
         this._joined = true
-        if (this.$pendingError) {
-            this.$resultPromise = Promise.reject(this.$pendingError)
-            this.$pendingError = null
+        if (this.$pendingFailure) {
+            this.$resultPromise = Promise.reject(this.$pendingFailure.error)
+            this.$pendingFailure = null
         }
         return this.$resultPromise
     }
@@ -205,8 +205,8 @@ class Scope {
     }
 
     async $call(thisArg, operationOrPromise) {
-        const promise = operationOrPromise[IsOperation] ? operationOrPromise._join() : operationOrPromise
-        if (!promise.then) {
+        const promise = operationOrPromise?.[IsOperation] ? operationOrPromise._join() : operationOrPromise
+        if (!promise?.then instanceof Function) {
             throw new Error('Expected an operation or promise, got: ' + operationOrPromise)
         }
 
@@ -465,7 +465,7 @@ class ScopedWebSocket {
  */
 export function scoped(fn) {
     return function(parentScope, ...args) {
-        if (!(parentScope[IsScope])) {
+        if (!(parentScope?.[IsScope])) {
             throw new Error('Expected a scope, got: ' + parentScope)
         }
         return parentScope.spawn(fn.bind(this), ...args)

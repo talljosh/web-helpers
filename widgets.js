@@ -344,7 +344,7 @@ const Barrier = component('.barrier', {
         left: 0;
         width: 100%;
         height: 100%;
-        background-color: rgba(.5, .5, .5, .5);
+        background-color: rgba(128, 128, 128, .5);
     `,
 })
 
