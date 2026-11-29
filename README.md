@@ -17,7 +17,7 @@ At present, it contains:
 
  - `assets/`: contains some assets used by default by some JS files
  - `widgets.js`: useful components for building mithril web apps: `App`, `Spinner`, `SmallIcon`, `SmallIconSpacer`, `Button`, `BorderlessButton`, `MobileOnly`, `DesktopOnly`, `MessageWithButton`, `TriggerWhenVisible`, `BuildWhenVisible`, `GoogleSignInButton`. Requires `mithrilx.js`, `css.js`, `style.js`. By default `App` makes use of `assets/menu.svg`, but this can be overridden when calling `loaders.load()`.
- - `touchlist.js`: defines a `TouchList` component which shows a list of items with touch-friendly drag and drop as well as insert handles. Requires `mithrilx.js` and `style.js` as well as [`drag-drop-touch.esm.js`](https://github.com/drag-drop-touch-js/dragdroptouch/). Makes use of `assets/drag-handle.svg` by default, but this can be overridden when calling `loaders.load()`.
+ - `touchlist.js`: defines a `TouchList` component which shows a list of items with touch-friendly drag and drop as well as insert handles. Requires `mithrilx.js` and `style.js` as well as [`drag-drop-touch.esm.js`](https://github.com/drag-drop-touch-js/dragdroptouch/). Makes use of `assets/drag-handle.svg` and `assets/plus-circle.svg` by default, but this can be overridden when calling `loaders.load()`.
 
 
 ## Front end async / structured concurrency helpers
