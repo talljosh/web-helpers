@@ -16,3 +16,9 @@ drag-handle.svg
     COLLECTION: Iconcino Interface Icons
     LICENSE: PD License
     AUTHOR: Gabriele Malaspina
+
+plus-circle.svg
+    URL: https://www.svgrepo.com/svg/489612/sign-plus-circle
+    COLLECTION: Icona Moon Bold UI Icons
+    LICENSE: PD License
+    AUTHOR: Dariush Habibpour
